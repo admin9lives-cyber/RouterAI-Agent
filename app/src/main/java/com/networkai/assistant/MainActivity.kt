@@ -44,6 +44,7 @@ class MainActivity : ComponentActivity() {
                             Text("Помощник по диагностике и настройке сетевого оборудования")
                         }
                         item { RouterSetupWizard() }
+                        item { LocalRouterPanel() }
                         item {
                             Card {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

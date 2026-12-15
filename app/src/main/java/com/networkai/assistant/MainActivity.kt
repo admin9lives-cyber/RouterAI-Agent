@@ -1,8 +1,6 @@
 package com.networkai.assistant
 
 import android.os.Bundle
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*

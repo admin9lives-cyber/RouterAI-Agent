@@ -174,7 +174,12 @@ object RouterModelResearch {
                 val uddg = query.split("&").firstOrNull { it.startsWith("uddg=") }?.substringAfter("=")
                 if (uddg != null) java.net.URLDecoder.decode(uddg, "UTF-8") else href
             }.getOrDefault(href)
-            if (title.isBlank() || target.isBlank()) null else RouterResearchResult(title, target, snippet)
+            val absoluteTarget = when {
+                target.startsWith("//") -> "https:$target"
+                target.startsWith("/") -> "https://duckduckgo.com$target"
+                else -> target
+            }
+            if (title.isBlank() || absoluteTarget.isBlank()) null else RouterResearchResult(title, absoluteTarget, snippet)
         }
     }
 

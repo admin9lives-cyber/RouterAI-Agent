@@ -57,7 +57,7 @@ fun RouterSetupWizard() {
     var manufacturer by remember { mutableStateOf("") }
     var model by remember { mutableStateOf("") }
     var firmware by remember { mutableStateOf("") }
-    var selected by remember { mutableStateOf(setOf("wifi", "wan", "iptv", "quic")) }
+    var selected by remember { mutableStateOf(setOf("wan", "wifi", "iptv")) }
     val selections = remember { mutableStateMapOf<String, Set<String>>() }
     val manualValues = remember { mutableStateMapOf<String, String>() }
     var report by remember { mutableStateOf("") }

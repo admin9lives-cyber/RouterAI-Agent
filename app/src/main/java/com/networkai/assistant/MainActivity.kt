@@ -64,6 +64,19 @@ class MainActivity : ComponentActivity() {
                         }
                         item {
                             Card {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Универсальная совместимость", style = MaterialTheme.typography.titleLarge)
+                                    val compatibility = if (gateway != "Не определён") RouterAdapterRegistry.resolve(gateway, endpoints) else null
+                                    Text(compatibility?.adapterTitle ?: "Ожидает обнаружения устройства")
+                                    Text("Архитектура не привязана к производителю: адаптер выбирается по доступным протоколам управления и возможностям конкретной прошивки.", style = MaterialTheme.typography.bodySmall)
+                                    Text("Методы, которые агент сможет использовать при наличии поддержки: HTTP(S), SSH, SNMP, UPnP, REST API, NETCONF и TR-069.", style = MaterialTheme.typography.bodySmall)
+                                    Text(compatibility?.note ?: "Сначала найдите шлюз. Затем приложение проверит доступные интерфейсы управления.", style = MaterialTheme.typography.bodySmall)
+                                    Text("Сейчас подтверждены только обнаружение шлюза и доступность стандартных HTTP(S)-страниц. Чтение и изменение настроек ещё не реализованы.", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                        item {
+                            Card {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Text("Веб-интерфейс роутера", style = MaterialTheme.typography.titleLarge)
                                     Text("Открывает найденный локальный адрес в браузере телефона. Вход выполняется непосредственно на роутере — пароль администратора не отправляется в AI.", style = MaterialTheme.typography.bodySmall)

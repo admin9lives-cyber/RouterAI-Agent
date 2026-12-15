@@ -1,10 +1,17 @@
 package com.networkai.assistant
 
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private data class SetupField(
     val key: String,
@@ -76,6 +83,11 @@ fun RouterSetupWizard() {
     val manualValues = remember { mutableStateMapOf<String, String>() }
     var report by remember { mutableStateOf("") }
     var stage by remember { mutableStateOf("Ожидает заполнения") }
+    var researchBusy by remember { mutableStateOf(false) }
+    var researchMessage by remember { mutableStateOf("") }
+    var researchResults by remember { mutableStateOf(emptyList<RouterResearchResult>()) }
+    val researchScope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     Card {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -84,6 +96,49 @@ fun RouterSetupWizard() {
             OutlinedTextField(manufacturer, { manufacturer = it; report = "" }, label = { Text("Производитель") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             OutlinedTextField(model, { model = it; report = "" }, label = { Text("Модель роутера") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             OutlinedTextField(firmware, { firmware = it; report = "" }, label = { Text("Версия прошивки (необязательно)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Button(
+                enabled = !researchBusy && manufacturer.isNotBlank() && model.isNotBlank(),
+                onClick = {
+                    researchBusy = true
+                    researchMessage = "Ищем документацию, прошивки и способы управления…"
+                    researchResults = emptyList()
+                    researchScope.launch {
+                        val outcome = withContext(Dispatchers.IO) {
+                            runCatching { RouterModelResearch.search(manufacturer.trim(), model.trim(), firmware.trim()) }
+                        }
+                        outcome.fold(
+                            onSuccess = { results ->
+                                researchResults = results
+                                researchMessage = if (results.isEmpty()) {
+                                    "Поиск завершился, но поисковая система не вернула читаемые результаты. Откройте веб-поиск и проверьте модель вручную."
+                                } else {
+                                    "Найдено источников: ${results.size}. Это результаты поиска, а не подтверждённые характеристики устройства."
+                                }
+                            },
+                            onFailure = { error ->
+                                researchMessage = "Не удалось выполнить поиск: ${error.message ?: "ошибка сети"}"
+                            }
+                        )
+                        researchBusy = false
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (researchBusy) "Идёт поиск…" else "Найти информацию о роутере") }
+            if (researchMessage.isNotBlank()) {
+                Text(researchMessage, style = MaterialTheme.typography.bodySmall)
+            }
+            researchResults.forEach { result ->
+                Column(
+                    Modifier.fillMaxWidth().clickable {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(result.url))) }
+                    }.padding(vertical = 4.dp)
+                ) {
+                    Text(result.title, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
+                    if (result.snippet.isNotBlank()) Text(result.snippet, style = MaterialTheme.typography.bodySmall)
+                    Text(result.url, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                }
+                HorizontalDivider()
+            }
 
             HorizontalDivider()
             Text("2. Выберите необходимые задачи", style = MaterialTheme.typography.titleMedium)

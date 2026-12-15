@@ -19,6 +19,22 @@ data class RouterKnowledgeReport(
 object RouterKnowledgeResearch {
     fun build(context: Context, manufacturer: String, model: String, firmware: String): RouterKnowledgeReport {
         require(manufacturer.isNotBlank() && model.isNotBlank()) { "Укажите производителя и модель роутера." }
+        val cacheKey = "knowledge_${manufacturer.trim()}_${model.trim()}_${firmware.trim()}"
+        val preferences = context.getSharedPreferences("router_knowledge_base", Context.MODE_PRIVATE)
+        val cached = preferences.getString(cacheKey, null)
+        if (!cached.isNullOrBlank()) {
+            val saved = runCatching { JSONObject(cached) }.getOrNull()
+            if (saved != null && System.currentTimeMillis() - saved.optLong("createdAt", 0L) < 30L * 24 * 60 * 60 * 1000) {
+                return RouterKnowledgeReport(
+                    device = saved.optString("device"),
+                    firmware = saved.optString("firmware"),
+                    sourceCount = saved.optInt("sourceCount"),
+                    analysis = saved.optString("analysis"),
+                    createdAt = saved.optLong("createdAt")
+                )
+            }
+        }
+
         val settings = SecureAiSettings(context).load()
         require(settings.apiKey.isNotBlank()) {
             "Для анализа документации добавьте API-ключ в разделе AI Provider Manager."
@@ -74,8 +90,7 @@ $evidence
             .put("sourceCount", report.sourceCount)
             .put("analysis", report.analysis)
             .put("createdAt", report.createdAt)
-        context.getSharedPreferences("router_knowledge_base", Context.MODE_PRIVATE)
-            .edit().putString("knowledge_${manufacturer.trim()}_${model.trim()}_${firmware.trim()}", stored.toString()).apply()
+        preferences.edit().putString(cacheKey, stored.toString()).apply()
         return report
     }
 }

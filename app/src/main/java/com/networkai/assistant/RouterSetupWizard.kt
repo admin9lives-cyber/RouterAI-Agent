@@ -1,45 +1,88 @@
 package com.networkai.assistant
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-private data class SetupTask(val id: String, val title: String, val fields: List<Pair<String, String>>)
+private data class SetupField(
+    val key: String,
+    val label: String,
+    val options: List<String> = emptyList(),
+    val manual: Boolean = false,
+    val singleChoice: Boolean = true
+)
+
+private data class SetupTask(
+    val id: String,
+    val title: String,
+    val fields: List<SetupField>
+)
 
 @Composable
 fun RouterSetupWizard() {
     val tasks = remember {
         listOf(
-            SetupTask("wifi", "Оптимизация Wi-Fi", listOf("wifi_bands" to "Какие диапазоны использовать (авто или 2.4/5/6 ГГц)", "wifi_goal" to "Приоритет: покрытие, скорость или баланс", "wifi_ssid" to "SSID (оставить текущий или изменить)")),
-            SetupTask("wan", "Интернет / WAN", listOf("wan_type" to "Тип подключения: DHCP, PPPoE или статический IP", "wan_vlan" to "VLAN ID (если требуется провайдером)", "wan_provider" to "Провайдер / дополнительные требования")),
-            SetupTask("iptv", "IPTV", listOf("iptv_provider" to "Провайдер IPTV", "iptv_vlan" to "VLAN ID (если требуется)", "iptv_mode" to "Режим: приставка, multicast/IGMP или неизвестно")),
-            SetupTask("sip", "SIP / телефония", listOf("sip_provider" to "Провайдер телефонии", "sip_devices" to "Подключаемые устройства / ATA / телефон", "sip_notes" to "Особые требования (если известны)")),
-            SetupTask("dns", "DNS и доступ к сайтам", listOf("dns_issue" to "Какие сайты или сервисы работают неправильно", "dns_preference" to "Предпочтительный DNS (или автоматически)")),
-            SetupTask("quic", "QUIC / HTTP3", listOf("quic_scope" to "Для каких устройств или сервисов нужна проверка")),
-            SetupTask("gaming", "Игры / QoS", listOf("gaming_devices" to "Игровые устройства", "gaming_apps" to "Игры / сервисы", "gaming_goal" to "Цель: снизить задержку, потери или джиттер")),
-            SetupTask("security", "Безопасность / Firewall", listOf("security_goal" to "Что требуется проверить или усилить")),
-            SetupTask("nat", "NAT / порты / маршрутизация", listOf("nat_need" to "Какие порты, устройства или маршруты нужны"))
+            SetupTask("wifi", "Оптимизация Wi-Fi", listOf(
+                SetupField("wifi_bands", "Диапазоны", listOf("2.4 ГГц", "5 ГГц", "6 ГГц", "Автоматически"), singleChoice = false),
+                SetupField("wifi_goal", "Приоритет", listOf("Максимальная скорость", "Максимальное покрытие", "Низкая задержка", "Сбалансированная настройка")),
+                SetupField("wifi_ssid", "Имя сети", listOf("Оставить текущее", "Единое имя для диапазонов", "Раздельные имена диапазонов"))
+            )),
+            SetupTask("wan", "Интернет / WAN", listOf(
+                SetupField("wan_type", "Тип подключения", listOf("DHCP / Динамический IP", "PPPoE", "Статический IP", "L2TP", "PPTP")),
+                SetupField("wan_vlan", "VLAN ID (только если требует провайдер)", manual = true),
+                SetupField("wan_provider", "Дополнительные требования", listOf("Без дополнительных требований", "Клонирование MAC-адреса", "MTU по требованиям провайдера", "Параметры уточнить автоматически"), singleChoice = false)
+            )),
+            SetupTask("iptv", "IPTV", listOf(
+                SetupField("iptv_provider", "Подключение IPTV", listOf("Через отдельный LAN-порт", "Через Wi-Fi / локальную сеть", "Через приставку провайдера", "Не используется")),
+                SetupField("iptv_vlan", "VLAN ID IPTV (если требуется)", manual = true),
+                SetupField("iptv_mode", "Multicast / IGMP", listOf("IGMP Proxy", "IGMP Snooping", "Оба механизма", "Автоматически", "Не требуется"), singleChoice = false)
+            )),
+            SetupTask("sip", "SIP / телефония", listOf(
+                SetupField("sip_provider", "Тип телефонии", listOf("SIP от интернет-провайдера", "Сторонний SIP-провайдер", "Корпоративная IP-телефония", "Не используется")),
+                SetupField("sip_devices", "Оборудование", listOf("IP-телефон", "Аналоговый телефон через ATA", "Телефонный порт роутера", "Программный SIP-клиент"), singleChoice = false),
+                SetupField("sip_notes", "Особенности подключения", listOf("Работает напрямую", "Требуется NAT / SIP ALG проверка", "Требуется отдельная VLAN", "Определить автоматически"), singleChoice = false)
+            )),
+            SetupTask("dns", "DNS и доступ к сайтам", listOf(
+                SetupField("dns_issue", "Проблема доступа", listOf("Сайты долго открываются", "Не загружаются изображения", "Некоторые сайты не открываются", "Проблемы только в отдельных приложениях", "Ошибки DNS", "Проблем нет"), singleChoice = false),
+                SetupField("dns_preference", "Режим DNS", listOf("Автоматически от провайдера", "Публичный DNS", "Защищённый DNS (DoH / DoT)", "Раздельные DNS для разных доменов"))
+            )),
+            SetupTask("quic", "QUIC / HTTP3", listOf(
+                SetupField("quic_scope", "Область проверки", listOf("Весь трафик сети", "Отдельные устройства", "Отдельные приложения", "Только UDP-порт 443")),
+                SetupField("quic_action", "Предпочтительное действие", listOf("Только диагностика", "Проверить доступность QUIC", "Временно проверить блокировку UDP/443"))
+            )),
+            SetupTask("gaming", "Игры / QoS", listOf(
+                SetupField("gaming_devices", "Игровые устройства", listOf("Телефон / планшет", "Игровой ПК", "Консоль", "Несколько устройств"), singleChoice = false),
+                SetupField("gaming_apps", "Тип игр", listOf("Онлайн-шутеры", "MMORPG / RPG", "Гонки", "Облачный гейминг", "Все игры"), singleChoice = false),
+                SetupField("gaming_goal", "Цель оптимизации", listOf("Снизить задержку", "Снизить потери пакетов", "Снизить джиттер", "Сбалансировать нагрузку"), singleChoice = false)
+            )),
+            SetupTask("security", "Безопасность / Firewall", listOf(
+                SetupField("security_goal", "Что проверить", listOf("Пароль администратора", "Защита Wi-Fi", "WPS", "Удалённое управление", "UPnP", "Правила Firewall", "Обновление прошивки"), singleChoice = false)
+            )),
+            SetupTask("nat", "NAT / порты / маршрутизация", listOf(
+                SetupField("nat_need", "Тип настройки", listOf("Переадресация портов", "UPnP", "DMZ", "Статический маршрут", "Проверка двойного NAT", "IPv6"), singleChoice = false)
+            ))
         )
     }
+
     var manufacturer by remember { mutableStateOf("") }
     var model by remember { mutableStateOf("") }
     var firmware by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf(setOf("wifi", "wan", "iptv", "quic")) }
-    val values = remember { mutableStateMapOf<String, String>() }
+    val selections = remember { mutableStateMapOf<String, Set<String>>() }
+    val manualValues = remember { mutableStateMapOf<String, String>() }
     var report by remember { mutableStateOf("") }
     var stage by remember { mutableStateOf("Ожидает заполнения") }
 
     Card {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Мастер настройки роутера", style = MaterialTheme.typography.titleLarge)
-            Text("1. Укажите устройство. Если прошивка неизвестна, оставьте поле пустым — её нужно будет определить при подключении.", style = MaterialTheme.typography.bodySmall)
+            Text("1. Укажите устройство. Версию прошивки можно оставить пустой — агент попробует определить её при подключении.", style = MaterialTheme.typography.bodySmall)
             OutlinedTextField(manufacturer, { manufacturer = it; report = "" }, label = { Text("Производитель") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             OutlinedTextField(model, { model = it; report = "" }, label = { Text("Модель роутера") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             OutlinedTextField(firmware, { firmware = it; report = "" }, label = { Text("Версия прошивки (необязательно)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+
             HorizontalDivider()
             Text("2. Выберите необходимые задачи", style = MaterialTheme.typography.titleMedium)
             tasks.forEach { task ->
@@ -51,51 +94,80 @@ fun RouterSetupWizard() {
                     Text(task.title, modifier = Modifier.padding(top = 12.dp))
                 }
             }
+
             if (selected.isNotEmpty()) {
                 HorizontalDivider()
                 Text("3. Параметры выбранных задач", style = MaterialTheme.typography.titleMedium)
+                Text("Стандартные параметры выбираются галочками. Вручную вводится только VLAN ID, если он нужен.", style = MaterialTheme.typography.bodySmall)
                 tasks.filter { it.id in selected }.forEach { task ->
                     Text(task.title, style = MaterialTheme.typography.titleSmall)
-                    task.fields.forEach { (key, label) ->
-                        OutlinedTextField(
-                            value = values[key] ?: "",
-                            onValueChange = { values[key] = it; report = "" },
-                            label = { Text(label) },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true
-                        )
+                    task.fields.forEach { field ->
+                        if (field.manual) {
+                            OutlinedTextField(
+                                value = manualValues[field.key] ?: "",
+                                onValueChange = { value -> manualValues[field.key] = value.filter(Char::isDigit).take(4); report = "" },
+                                label = { Text(field.label) },
+                                placeholder = { Text("Например,  vlan 35") },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true
+                            )
+                        } else {
+                            Text(field.label, style = MaterialTheme.typography.bodyMedium)
+                            field.options.forEach { option ->
+                                val checked = option in (selections[field.key] ?: emptySet())
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                                    Checkbox(checked = checked, onCheckedChange = { enabled ->
+                                        val old = selections[field.key] ?: emptySet()
+                                        selections[field.key] = when {
+                                            enabled && field.singleChoice -> setOf(option)
+                                            enabled -> old + option
+                                            else -> old - option
+                                        }
+                                        report = ""
+                                    })
+                                    Text(option, modifier = Modifier.padding(top = 12.dp))
+                                }
+                            }
+                        }
                     }
                 }
             }
+
             Button(
                 onClick = {
                     val lines = mutableListOf<String>()
-                    if (manufacturer.isBlank()) lines += "• Производитель не указан: потребуется определить его по ответам роутера."
+                    if (manufacturer.isBlank()) lines += "• Производитель не указан: потребуется определить его автоматически."
                     if (model.isBlank()) lines += "• Модель не указана: точную документацию подобрать пока нельзя."
                     lines += "• Выбрано задач: ${selected.size}."
                     tasks.filter { it.id in selected }.forEach { task ->
-                        val missing = task.fields.filter { (key, _) -> values[key].isNullOrBlank() }
-                        if (missing.isNotEmpty()) {
-                            lines += "• ${task.title}: не заполнено — ${missing.joinToString { it.second }}. Агент должен уточнить это или определить автоматически."
-                        } else {
-                            lines += "• ${task.title}: исходные параметры заполнены; требуется сверка с возможностями прошивки."
+                        task.fields.forEach { field ->
+                            if (field.manual) {
+                                val vlan = manualValues[field.key].orEmpty()
+                                if (vlan.isNotBlank()) lines += "• ${field.label}: ${vlan}."
+                                else lines += "• ${field.label}: не указан; агент проверит, требуется ли VLAN."
+                            } else {
+                                val chosen = selections[field.key].orEmpty()
+                                if (chosen.isEmpty()) lines += "• ${task.title} — ${field.label}: не выбрано; агент должен определить автоматически или уточнить."
+                                else lines += "• ${field.label}: ${chosen.joinToString()}."
+                            }
                         }
                     }
-                    lines += "• Следующий этап: собрать документацию для указанной модели и версии прошивки, затем подключиться к локальному адресу роутера."
+                    lines += "• Следующий этап: собрать документацию для модели и прошивки, затем проверить доступные интерфейсы управления."
                     lines += "• До проверки совместимости и резервного копирования конфигурация не изменяется."
-                    report = lines.joinToString("\n")
+                    report = lines.joinToString("\\n")
                     stage = "План предварительной подготовки сформирован"
                 },
                 enabled = selected.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Сформировать план настройки") }
+
             Text("Этап: $stage", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             if (report.isNotBlank()) {
                 HorizontalDivider()
                 Text("Предварительный отчёт", style = MaterialTheme.typography.titleMedium)
                 Text(report, style = MaterialTheme.typography.bodySmall)
             }
-            Text("Важно: этот мастер собирает параметры и формирует предварительный план. Поиск документации, вход в панель, чтение конфигурации и автоматическое применение настроек будут подключаться отдельными этапами. Сейчас изменения на роутер не отправляются.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+            Text("Важно: сейчас мастер собирает параметры и формирует план. Подключение к роутеру и применение настроек будут реализованы отдельными этапами; изменения на устройство пока не отправляются.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
         }
     }
 }

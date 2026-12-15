@@ -107,7 +107,13 @@ fun RouterSetupWizard() {
                         if (field.manual) {
                             OutlinedTextField(
                                 value = manualValues[field.key] ?: "",
-                                onValueChange = { value -> manualValues[field.key] = value.filter(Char::isDigit).take(if (field.key.endsWith("_priority")) 1 else 4); report = "" },
+                                onValueChange = { value ->
+                                    val digits = value.filter(Char::isDigit).take(if (field.key.endsWith("_priority")) 1 else 4)
+                                    if (!field.key.endsWith("_priority") || digits.isEmpty() || digits[0] in '0'..'7') {
+                                        manualValues[field.key] = digits
+                                    }
+                                    report = ""
+                                },
                                 label = { Text(field.label) },
                                 placeholder = { Text(if (field.key.endsWith("_priority")) "0–7" else "Например, 35") },
                                 modifier = Modifier.fillMaxWidth(),

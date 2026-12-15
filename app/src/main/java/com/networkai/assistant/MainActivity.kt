@@ -1,6 +1,8 @@
 package com.networkai.assistant
 
 import android.os.Bundle
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -57,6 +59,25 @@ class MainActivity : ComponentActivity() {
                                     }) { Text("Найти роутер") }
                                     Text(status, style = MaterialTheme.typography.bodySmall)
                                     endpoints.forEach { Text("• $it") }
+                                }
+                            }
+                        }
+                        item {
+                            Card {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("Веб-интерфейс роутера", style = MaterialTheme.typography.titleLarge)
+                                    Text("Открывает найденный локальный адрес в браузере телефона. Вход выполняется непосредственно на роутере — пароль администратора не отправляется в AI.", style = MaterialTheme.typography.bodySmall)
+                                    val candidates = endpoints.ifEmpty { if (gateway != "Не определён") listOf("http://$gateway") else emptyList() }
+                                    candidates.forEach { address ->
+                                        OutlinedButton(
+                                            onClick = {
+                                                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address))) }
+                                                    .onFailure { status = "Не удалось открыть $address: ${it.message}" }
+                                            },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) { Text("Открыть $address") }
+                                    }
+                                    if (gateway == "Не определён") Text("Сначала нажмите «Найти роутер».", style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }

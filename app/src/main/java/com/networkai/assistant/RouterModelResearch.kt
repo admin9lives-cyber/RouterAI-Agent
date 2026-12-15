@@ -16,9 +16,10 @@ object RouterModelResearch {
             "Укажите производителя и модель роутера."
         }
         val device = "$manufacturer $model".trim()
+        val firmwarePart = firmware.trim().takeIf { it.isNotBlank() }?.let { " firmware $it" }.orEmpty()
         val queries = listOf(
             "$device official support manual specifications",
-            "$device firmware versions official",
+            "$device$firmwarePart firmware release notes official",
             "$device web interface management API SSH SNMP"
         )
         val results = linkedMapOf<String, RouterResearchResult>()

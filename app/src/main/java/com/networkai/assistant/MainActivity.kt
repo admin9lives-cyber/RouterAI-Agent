@@ -1,6 +1,8 @@
 package com.networkai.assistant
 
 import android.os.Bundle
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -24,6 +26,7 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize()) {
                     val scope = rememberCoroutineScope()
                     var status by remember { mutableStateOf("Готов к поиску роутера в текущей Wi‑Fi сети") }
+                    val networkState = remember { LocalNetworkStatus.read(this@MainActivity) }
                     var gateway by remember { mutableStateOf("Не определён") }
                     var endpoints by remember { mutableStateOf(emptyList<String>()) }
                     var settings by remember { mutableStateOf(secureSettings.load()) }
@@ -56,6 +59,16 @@ class MainActivity : ComponentActivity() {
                                     }) { Text("Найти роутер") }
                                     Text(status, style = MaterialTheme.typography.bodySmall)
                                     endpoints.forEach { Text("• $it") }
+                                }
+                            }
+                        }
+                        item {
+                            Card {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Автономная работа", style = MaterialTheme.typography.titleLarge)
+                                    Text(networkState.summary, style = MaterialTheme.typography.bodyMedium)
+                                    Text("Без интернета доступны обнаружение шлюза, локальные сетевые проверки и встроенные правила AutoFix. Облачные AI-модели требуют интернет.", style = MaterialTheme.typography.bodySmall)
+                                    Text("Режим: Offline First", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
                                 }
                             }
                         }
@@ -101,7 +114,7 @@ class MainActivity : ComponentActivity() {
                             Card {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Text("AI AutoFix — диагностика", style = MaterialTheme.typography.titleLarge)
-                                    Text("Первый этап работает в режиме только чтения: предлагает проверки, но не меняет настройки роутера.", style = MaterialTheme.typography.bodySmall)
+                                    Text("Локальные правила выполняются на телефоне без интернета. Сейчас модуль диагностирует и предлагает безопасные шаги; прямое изменение параметров роутера появится после реализации адаптеров управления для конкретных моделей.", style = MaterialTheme.typography.bodySmall)
                                     OutlinedTextField(value = symptoms, onValueChange = { symptoms = it }, label = { Text("Симптомы сети") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
                                     Button(onClick = { proposals = AutoFix.analyze(symptoms) }) { Text("Проанализировать") }
                                     proposals.forEach { p ->
@@ -120,7 +133,7 @@ class MainActivity : ComponentActivity() {
                         }
                         item {
                             Text("Статус прототипа", style = MaterialTheme.typography.titleMedium)
-                            Text("Реализованы выбор AI-провайдера, зашифрованное локальное хранение ключа, тестовый API-запрос и первичные диагностические правила. Полноценная настройка роутеров, автоматическое исправление, резервное копирование и откат ещё не реализованы.", style = MaterialTheme.typography.bodySmall)
+                            Text("Реализованы локальное обнаружение шлюза, офлайн-правила первичной диагностики, выбор облачного AI-провайдера и защищённое хранение API-ключа. Автоматическое изменение настроек роутера, универсальные адаптеры, резервное копирование и откат пока не реализованы.", style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }

@@ -1,0 +1,130 @@
+package com.networkai.assistant
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val secureSettings = SecureAiSettings(this)
+        setContent {
+            MaterialTheme {
+                Surface(Modifier.fillMaxSize()) {
+                    val scope = rememberCoroutineScope()
+                    var status by remember { mutableStateOf("Готов к поиску роутера в текущей Wi‑Fi сети") }
+                    var gateway by remember { mutableStateOf("Не определён") }
+                    var endpoints by remember { mutableStateOf(emptyList<String>()) }
+                    var settings by remember { mutableStateOf(secureSettings.load()) }
+                    var apiKey by remember { mutableStateOf(settings.apiKey) }
+                    var accountId by remember { mutableStateOf(settings.accountId) }
+                    var providerMenu by remember { mutableStateOf(false) }
+                    var busy by remember { mutableStateOf(false) }
+                    var aiResult by remember { mutableStateOf("") }
+                    var symptoms by remember { mutableStateOf("Ozon медленно загружает изображения, через VPN работает быстро. DNS и MTU уже проверялись.") }
+                    var proposals by remember { mutableStateOf(emptyList<FixProposal>()) }
+
+                    LazyColumn(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        item {
+                            Text("RouterAI-Agent", style = MaterialTheme.typography.headlineMedium)
+                            Text("Помощник по диагностике и настройке сетевого оборудования")
+                        }
+                        item {
+                            Card {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Обнаружение роутера", style = MaterialTheme.typography.titleLarge)
+                                    Text("Шлюз: $gateway")
+                                    Button(onClick = {
+                                        status = "Идёт проверка локальной сети…"
+                                        scope.launch(Dispatchers.IO) {
+                                            val result = RouterDiscovery.scan(this@MainActivity)
+                                            launch(Dispatchers.Main) {
+                                                gateway = result.gateway; endpoints = result.openEndpoints; status = result.message
+                                            }
+                                        }
+                                    }) { Text("Найти роутер") }
+                                    Text(status, style = MaterialTheme.typography.bodySmall)
+                                    endpoints.forEach { Text("• $it") }
+                                }
+                            }
+                        }
+                        item {
+                            Card {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("AI Provider Manager", style = MaterialTheme.typography.titleLarge)
+                                    Text("Бесплатные модели — приоритет по умолчанию. Доступность бесплатного тарифа и лимиты определяет сам провайдер; приложение не гарантирует бесплатность или отсутствие ограничений.", style = MaterialTheme.typography.bodySmall)
+                                    Box {
+                                        OutlinedButton(onClick = { providerMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("Провайдер: ${settings.provider.title}") }
+                                        DropdownMenu(expanded = providerMenu, onDismissRequest = { providerMenu = false }) {
+                                            AiProvider.entries.forEach { p -> DropdownMenuItem(text = { Text(p.title) }, onClick = {
+                                                settings = settings.copy(provider = p, model = p.defaultModel)
+                                                apiKey = ""; accountId = ""; aiResult = ""; providerMenu = false
+                                            }) }
+                                        }
+                                    }
+                                    OutlinedTextField(value = settings.model, onValueChange = { settings = settings.copy(model = it) }, label = { Text("Модель") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                    OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, label = { Text("API-ключ") }, modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+                                    if (settings.provider == AiProvider.CLOUDFLARE) {
+                                        OutlinedTextField(value = accountId, onValueChange = { accountId = it }, label = { Text("Cloudflare Account ID") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(onClick = {
+                                            settings = settings.copy(apiKey = apiKey, accountId = accountId)
+                                            secureSettings.save(settings)
+                                            aiResult = "Настройки сохранены. API-ключ зашифрован Android Keystore на этом устройстве."
+                                        }) { Text("Сохранить") }
+                                        OutlinedButton(enabled = !busy, onClick = {
+                                            settings = settings.copy(apiKey = apiKey, accountId = accountId)
+                                            busy = true; aiResult = "Проверяем соединение…"
+                                            scope.launch(Dispatchers.IO) {
+                                                val result = runCatching { AiClient.ask(settings, "Ответь кратко по-русски: API-соединение работает. Напиши только: Соединение успешно.") }
+                                                launch(Dispatchers.Main) { aiResult = result.getOrElse { "Ошибка: ${it.message}" }; busy = false }
+                                            }
+                                        }) { Text(if (busy) "Проверка…" else "Проверить API") }
+                                    }
+                                    if (aiResult.isNotBlank()) Text(aiResult, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                        item {
+                            Card {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("AI AutoFix — диагностика", style = MaterialTheme.typography.titleLarge)
+                                    Text("Первый этап работает в режиме только чтения: предлагает проверки, но не меняет настройки роутера.", style = MaterialTheme.typography.bodySmall)
+                                    OutlinedTextField(value = symptoms, onValueChange = { symptoms = it }, label = { Text("Симптомы сети") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+                                    Button(onClick = { proposals = AutoFix.analyze(symptoms) }) { Text("Проанализировать") }
+                                    proposals.forEach { p ->
+                                        HorizontalDivider()
+                                        Text(p.title, style = MaterialTheme.typography.titleMedium)
+                                        Text("Основание: ${p.evidence}")
+                                        Text("Предлагаемый шаг: ${p.action}")
+                                        Text("Риск: ${p.risk}")
+                                    }
+                                }
+                            }
+                        }
+                        item {
+                            Text("Безопасность", style = MaterialTheme.typography.titleMedium)
+                            Text("Не вставляйте в запросы пароли администратора роутера, PPPoE, SIP, серийные номера и публичные IP с привязкой к абоненту. В этой версии сетевые изменения автоматически не выполняются.", style = MaterialTheme.typography.bodySmall)
+                        }
+                        item {
+                            Text("Статус прототипа", style = MaterialTheme.typography.titleMedium)
+                            Text("Реализованы выбор AI-провайдера, зашифрованное локальное хранение ключа, тестовый API-запрос и первичные диагностические правила. Полноценная настройка роутеров, автоматическое исправление, резервное копирование и откат ещё не реализованы.", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

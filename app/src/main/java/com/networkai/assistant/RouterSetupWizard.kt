@@ -65,7 +65,8 @@ fun RouterSetupWizard() {
     var researchBusy by remember { mutableStateOf(false) }
     var planBusy by remember { mutableStateOf(false) }
     var researchMessage by remember { mutableStateOf("") }
-    var knowledgeReport by remember { mutableStateOf("") }\n    var researchDiagnostics by remember { mutableStateOf(emptyList<String>()) }
+    var knowledgeReport by remember { mutableStateOf("") }
+    var researchDiagnostics by remember { mutableStateOf(emptyList<String>()) }
     val researchScope = rememberCoroutineScope()
     val context = LocalContext.current
 
@@ -95,7 +96,8 @@ fun RouterSetupWizard() {
                                 researchMessage = "Внутренний анализ завершён. Собрано материалов: ${report.sourceCount}. Заметка сохранена локально для этой модели."
                             },
                             onFailure = { error ->
-                                researchDiagnostics = RouterKnowledgeResearch.lastDiagnostics(context)\n                                researchMessage = "Не удалось собрать базу знаний: ${error.message ?: "ошибка"}"
+                                researchDiagnostics = RouterKnowledgeResearch.lastDiagnostics(context)
+                                researchMessage = "Не удалось собрать базу знаний: ${error.message ?: "ошибка"}"
                             }
                         )
                         researchBusy = false

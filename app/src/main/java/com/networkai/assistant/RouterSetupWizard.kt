@@ -67,6 +67,7 @@ fun RouterSetupWizard() {
     var researchMessage by remember { mutableStateOf("") }
     var knowledgeReport by remember { mutableStateOf("") }
     var researchDiagnostics by remember { mutableStateOf(emptyList<String>()) }
+    var showResearchLog by remember { mutableStateOf(false) }
     val researchScope = rememberCoroutineScope()
     val context = LocalContext.current
 
@@ -83,6 +84,8 @@ fun RouterSetupWizard() {
                     researchBusy = true
                     researchMessage = "Ищем документацию, прошивки и способы управления…"
                     knowledgeReport = ""
+                    researchDiagnostics = emptyList()
+                    showResearchLog = false
                     researchScope.launch {
                         val outcome = withContext(Dispatchers.IO) {
                             runCatching {
@@ -112,7 +115,6 @@ fun RouterSetupWizard() {
                 Text("Внутренняя база знаний устройства сформирована и сохранена локально. Она будет использоваться при подготовке плана настройки.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
             if (researchDiagnostics.isNotEmpty()) {
-                var showResearchLog by remember { mutableStateOf(false) }
                 TextButton(onClick = { showResearchLog = !showResearchLog }) {
                     Text(if (showResearchLog) "Скрыть журнал поиска" else "Показать журнал поиска")
                 }

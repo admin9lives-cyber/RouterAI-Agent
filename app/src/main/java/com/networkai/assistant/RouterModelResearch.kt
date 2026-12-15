@@ -12,7 +12,8 @@ data class RouterResearchResult(
     val url: String,
     val snippet: String,
     val content: String = "",
-    val official: Boolean = false
+    val official: Boolean = false,
+    val forum: Boolean = false
 )
 
 data class RouterSearchReport(
@@ -28,6 +29,18 @@ object RouterModelResearch {
     private const val CONNECT_TIMEOUT = 10_000
     private const val READ_TIMEOUT = 12_000
     private const val MAX_PAGE_CHARS = 7_000
+
+    // Community sources are searched separately from vendor documentation.
+    private val forumDomains = listOf(
+        "4pda.to/forum",
+        "forum.ixbt.com",
+        "snbforums.com",
+        "forum.openwrt.org",
+        "forum.dd-wrt.com",
+        "forum.mikrotik.com",
+        "forum.keenetic.ru",
+        "forum.rostelecom.ru"
+    )
 
     private val officialDomains = mapOf(
         "tp-link" to listOf("tp-link.com"),
@@ -58,6 +71,7 @@ object RouterModelResearch {
             ?.value.orEmpty()
 
         val queries = buildList {
+            // Vendor documentation and firmware information.
             if (officialHosts.isNotEmpty()) {
                 officialHosts.forEach { host ->
                     add("$device site:$host manual support firmware")
@@ -66,7 +80,15 @@ object RouterModelResearch {
             add("$device official support manual specifications")
             add("$device ${if (fw.isNotBlank()) "firmware $fw " else ""}firmware release notes")
             add("$device web interface management API SSH SNMP")
-        }.distinct().take(5)
+
+            // Real-world user reports and troubleshooting discussions.
+            add("$device форум отзывы настройка проблема решение")
+            add("$device site:4pda.to/forum OR site:forum.ixbt.com")
+            add("$device site:snbforums.com OR site:forum.openwrt.org")
+            add("$device site:forum.dd-wrt.com OR site:forum.mikrotik.com")
+            add("$device site:forum.keenetic.ru OR site:forum.rostelecom.ru")
+            add("$device firmware bug issue workaround forum")
+        }.distinct().take(14)
 
         val candidates = linkedMapOf<String, RouterResearchResult>()
         for ((index, query) in queries.withIndex()) {
@@ -91,8 +113,13 @@ object RouterModelResearch {
                         val normalized = normalizeUrl(item.url)
                         if (normalized.startsWith("https://") || normalized.startsWith("http://")) {
                             val official = isOfficial(normalized, officialHosts)
+                            val forum = isForum(normalized)
                             val previous = candidates[normalized]
-                            candidates[normalized] = item.copy(url = normalized, official = official || previous?.official == true)
+                            candidates[normalized] = item.copy(
+                                url = normalized,
+                                official = official || previous?.official == true,
+                                forum = forum || previous?.forum == true
+                            )
                         }
                     }
                     val pageHint = if (found.isEmpty()) {
@@ -111,8 +138,9 @@ object RouterModelResearch {
 
         val ranked = candidates.values.sortedWith(
             compareByDescending<RouterResearchResult> { it.official }
+                .thenByDescending { it.forum }
                 .thenByDescending { looksLikeDocumentation(it.url, it.title) }
-        ).take(10)
+        ).take(18)
 
         val enriched = ranked.map { candidate ->
             try {
@@ -131,7 +159,7 @@ object RouterModelResearch {
         }
 
         val usable = enriched.filter { it.snippet.isNotBlank() || it.content.isNotBlank() }
-        diagnostics += "Итого: кандидатов ${candidates.size}, пригодных материалов ${usable.size}; официальных доменов ${usable.count { it.official }}."
+        diagnostics += "Итого: кандидатов ${candidates.size}, пригодных материалов ${usable.size}; официальных доменов ${usable.count { it.official }}, материалов с форумов ${usable.count { it.forum }}."
         return RouterSearchReport(usable, diagnostics)
     }
 
@@ -235,6 +263,14 @@ object RouterModelResearch {
         val body = doc.body()?.text().orEmpty()
         return listOf("TITLE: $title", "DESCRIPTION: $description", body)
             .filter { it.isNotBlank() }.joinToString("\n").replace(Regex("\\s+"), " ").trim()
+    }
+
+    private fun isForum(address: String): Boolean {
+        val host = runCatching { URL(address).host.lowercase() }.getOrDefault("")
+        return forumDomains.any { domain ->
+            val normalized = domain.substringBefore("/")
+            host == normalized || host.endsWith(".$normalized")
+        }
     }
 
     private fun isOfficial(address: String, hosts: List<String>): Boolean {

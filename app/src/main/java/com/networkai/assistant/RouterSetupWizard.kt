@@ -126,6 +126,15 @@ fun RouterSetupWizard() {
             ) { Text(if (researchBusy) "Идёт поиск…" else "Найти информацию о роутере") }
             if (researchMessage.isNotBlank()) {
                 Text(researchMessage, style = MaterialTheme.typography.bodySmall)
+                if (researchResults.isEmpty() && !researchBusy) {
+                    OutlinedButton(
+                        onClick = {
+                            val query = Uri.encode("$manufacturer $model router official manual firmware")
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=$query"))) }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Открыть поиск в браузере") }
+                }
             }
             researchResults.forEach { result ->
                 Column(

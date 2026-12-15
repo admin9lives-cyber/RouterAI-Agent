@@ -38,6 +38,7 @@ fun RouterSetupWizard() {
                 SetupField("iptv_provider", "Подключение IPTV", listOf("Через отдельный LAN-порт", "Через общую локальную сеть", "Через приставку провайдера", "Не используется")),
                 SetupField("iptv_port", "Порт роутера для IPTV-приставки", listOf("LAN 1", "LAN 2", "LAN 3", "LAN 4", "Определить автоматически", "Не назначать отдельный порт")),
                 SetupField("iptv_vlan", "VLAN ID IPTV (если требуется)", manual = true),
+                SetupField("iptv_vlan_priority", "Приоритет VLAN IPTV (802.1p, 0–7)", manual = true),
                 SetupField("iptv_mode", "Multicast / IGMP", listOf("IGMP Proxy", "IGMP Snooping", "Оба механизма", "Автоматически", "Не требуется"), singleChoice = false)
             )),
             SetupTask("sip", "SIP / телефония", listOf(
@@ -106,9 +107,9 @@ fun RouterSetupWizard() {
                         if (field.manual) {
                             OutlinedTextField(
                                 value = manualValues[field.key] ?: "",
-                                onValueChange = { value -> manualValues[field.key] = value.filter(Char::isDigit).take(4); report = "" },
+                                onValueChange = { value -> manualValues[field.key] = value.filter(Char::isDigit).take(if (field.key.endsWith("_priority")) 1 else 4); report = "" },
                                 label = { Text(field.label) },
-                                placeholder = { Text("Например, 35") },
+                                placeholder = { Text(if (field.key.endsWith("_priority")) "0–7" else "Например, 35") },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true
                             )

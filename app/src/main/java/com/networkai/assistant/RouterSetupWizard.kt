@@ -81,6 +81,7 @@ fun RouterSetupWizard() {
     var report by remember { mutableStateOf("") }
     var stage by remember { mutableStateOf("Ожидает заполнения") }
     var researchBusy by remember { mutableStateOf(false) }
+    var planBusy by remember { mutableStateOf(false) }
     var researchMessage by remember { mutableStateOf("") }
     var knowledgeReport by remember { mutableStateOf("") }
     val researchScope = rememberCoroutineScope()
@@ -124,9 +125,6 @@ fun RouterSetupWizard() {
             }
             if (knowledgeReport.isNotBlank()) {
                 Text("Внутренняя база знаний устройства сформирована и сохранена. Она будет использоваться при подготовке плана настройки.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                OutlinedButton(onClick = { report = knowledgeReport }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Показать технический отчёт")
-                }
             }
 
             HorizontalDivider()
@@ -193,31 +191,63 @@ fun RouterSetupWizard() {
 
             Button(
                 onClick = {
-                    val lines = mutableListOf<String>()
-                    if (manufacturer.isBlank()) lines += "• Производитель не указан: потребуется определить его автоматически."
-                    if (model.isBlank()) lines += "• Модель не указана: точную документацию подобрать пока нельзя."
-                    lines += "• Выбрано задач: ${selected.size}."
-                    tasks.filter { it.id in selected }.forEach { task ->
-                        task.fields.forEach { field ->
-                            if (field.manual) {
-                                val vlan = manualValues[field.key].orEmpty()
-                                if (vlan.isNotBlank()) lines += "• ${field.label}: ${vlan}."
-                                else lines += "• ${field.label}: не указан; агент проверит, требуется ли VLAN."
-                            } else {
-                                val chosen = selections[field.key].orEmpty()
-                                if (chosen.isEmpty()) lines += "• ${task.title} — ${field.label}: не выбрано; агент должен определить автоматически или уточнить."
-                                else lines += "• ${field.label}: ${chosen.joinToString()}."
+                    if (knowledgeReport.isBlank()) {
+                        report = "Сначала укажите производителя и модель, затем нажмите «Найти информацию о роутере». Агенту нужна внутренняя база знаний устройства."
+                    } else {
+                        val taskDetails = buildString {
+                            appendLine("Устройство: $manufacturer $model")
+                            appendLine("Прошивка: ${firmware.ifBlank { "не указана" }}")
+                            tasks.filter { it.id in selected }.forEach { task ->
+                                appendLine("Задача: ${task.title}")
+                                task.fields.forEach { field ->
+                                    if (field.manual) appendLine("${field.label}: ${manualValues[field.key].orEmpty().ifBlank { "не задано" }}")
+                                    else appendLine("${field.label}: ${selections[field.key].orEmpty().joinToString().ifBlank { "не выбрано — определить или уточнить" }}")
+                                }
                             }
                         }
+                        val prompt = """
+Ты — RouterAI-Agent, инженер настройки сетевого оборудования.
+Используй только внутреннюю базу знаний и параметры пользователя ниже.
+Составь пошаговый план настройки именно этой модели и прошивки. Для каждой операции укажи:
+- подтверждённую возможность или UNKNOWN;
+- нужный интерфейс/адаптер управления и точный параметр;
+- зависимости и обязательные значения;
+- способ проверки результата;
+- возможность резервного копирования и отката.
+Не выдумывай API, URL, команды, названия меню или поддерживаемые функции.
+Если сведений недостаточно, сформулируй конкретные вопросы или проверки при локальном подключении.
+Не меняй конфигурацию и не запрашивай пароли в этом плане.
+
+ВНУТРЕННЯЯ БАЗА ЗНАНИЙ:
+$knowledgeReport
+
+ПАРАМЕТРЫ ПОЛЬЗОВАТЕЛЯ:
+$taskDetails
+""".trimIndent()
+                        planBusy = true
+                        report = "AI формирует план на основании базы знаний устройства…"
+                        stage = "Анализ совместимости и подготовка плана"
+                        researchScope.launch {
+                            val outcome = withContext(Dispatchers.IO) {
+                                runCatching { AiClient.ask(SecureAiSettings(context).load(), prompt) }
+                            }
+                            outcome.fold(
+                                onSuccess = {
+                                    report = it
+                                    stage = "План подготовлен; изменения роутера не выполнялись"
+                                },
+                                onFailure = {
+                                    report = "Не удалось сформировать план: ${it.message ?: "ошибка AI"}"
+                                    stage = "Ожидает повторной попытки"
+                                }
+                            )
+                            planBusy = false
+                        }
                     }
-                    lines += "• Следующий этап: собрать документацию для модели и прошивки, затем проверить доступные интерфейсы управления."
-                    lines += "• До проверки совместимости и резервного копирования конфигурация не изменяется."
-                    report = lines.joinToString("\\n")
-                    stage = "План предварительной подготовки сформирован"
                 },
-                enabled = selected.isNotEmpty(),
+                enabled = selected.isNotEmpty() && !planBusy && !researchBusy,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Сформировать план настройки") }
+            ) { Text(if (planBusy) "Формируем план…" else "Сформировать план настройки") }
 
             Text("Этап: $stage", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             if (report.isNotBlank()) {

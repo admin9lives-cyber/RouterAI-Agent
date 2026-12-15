@@ -102,9 +102,9 @@ object LocalRouterEngine {
                 val reader = BufferedReader(InputStreamReader(it.getInputStream(), Charsets.UTF_8))
                 val firstLine = reader.readLine()?.take(200)
                 val headers = mutableMapOf<String, String>()
-                repeat(40) {
-                    val line = reader.readLine() ?: return@repeat
-                    if (line.isBlank()) return@repeat
+                for (index in 0 until 40) {
+                    val line = reader.readLine() ?: break
+                    if (line.isBlank()) break
                     val split = line.indexOf(':')
                     if (split > 0) headers[line.substring(0, split).trim().lowercase()] = line.substring(split + 1).trim().take(300)
                 }

@@ -1,65 +1,207 @@
 package com.networkai.assistant
 
+import org.jsoup.Jsoup
+import org.jsoup.parser.Parser
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
 
 data class RouterResearchResult(
     val title: String,
     val url: String,
-    val snippet: String
+    val snippet: String,
+    val content: String = "",
+    val official: Boolean = false
 )
 
+data class RouterSearchReport(
+    val results: List<RouterResearchResult>,
+    val diagnostics: List<String>
+)
+
+/**
+ * Multi-source research. Search engines are fallbacks, not sources of truth:
+ * pages are fetched and their readable text is extracted before AI analysis.
+ */
 object RouterModelResearch {
-    fun search(manufacturer: String, model: String, firmware: String): List<RouterResearchResult> {
+    private const val CONNECT_TIMEOUT = 10_000
+    private const val READ_TIMEOUT = 12_000
+    private const val MAX_PAGE_CHARS = 7_000
+
+    private val officialDomains = mapOf(
+        "tp-link" to listOf("tp-link.com"),
+        "tplink" to listOf("tp-link.com"),
+        "asus" to listOf("asus.com"),
+        "xiaomi" to listOf("mi.com", "xiaomi.com"),
+        "keenetic" to listOf("keenetic.com", "keenetic.ru"),
+        "mikrotik" to listOf("mikrotik.com"),
+        "huawei" to listOf("huawei.com"),
+        "zte" to listOf("zte.com.cn", "zte.com"),
+        "d-link" to listOf("dlink.com"),
+        "dlink" to listOf("dlink.com"),
+        "tenda" to listOf("tendacn.com", "tenda.com"),
+        "netis" to listOf("netis-systems.com"),
+        "rostelecom" to listOf("rt.ru", "rostelecom.ru"),
+        "ro te k" to listOf("rotek.ru", "ro-tec.ru")
+    )
+
+    fun search(manufacturer: String, model: String, firmware: String): RouterSearchReport {
         require(manufacturer.isNotBlank() && model.isNotBlank()) {
             "Укажите производителя и модель роутера."
         }
+        val diagnostics = mutableListOf<String>()
         val device = "$manufacturer $model".trim()
-        val firmwarePart = firmware.trim().takeIf { it.isNotBlank() }?.let { " firmware $it" }.orEmpty()
-        val queries = listOf(
-            "$device official support manual specifications",
-            "$device$firmwarePart firmware release notes official",
-            "$device web interface management API SSH SNMP"
-        )
-        val results = linkedMapOf<String, RouterResearchResult>()
-        for (query in queries) {
-            val encoded = URLEncoder.encode(query, "UTF-8")
-            val connection = (URL("https://html.duckduckgo.com/html/?q=$encoded").openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = 12000
-                readTimeout = 15000
-                setRequestProperty("User-Agent", "Mozilla/5.0 (Android 14; Mobile) AppleWebKit/537.36 Chrome/120 Safari/537.36")
-                setRequestProperty("Accept-Language", "en-US,en;q=0.8")
-            }
-            try {
-                val html = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                val blocks = Regex("(?s)<div[^>]*class=\"result[^\"]*\"[^>]*>(.*?)</div>\\s*</div>").findAll(html)
-                for (block in blocks) {
-                    val part = block.value
-                    val anchor = Regex("(?is)<a[^>]*class=\"result__a\"[^>]*href=\"([^\"]+)\"[^>]*>(.*?)</a>").find(part)
-                        ?: Regex("(?is)<a[^>]*href=\"([^\"]+)\"[^>]*class=\"result__a\"[^>]*>(.*?)</a>").find(part)
-                        ?: continue
-                    val rawUrl = decodeHtml(anchor.groupValues[1])
-                    val target = Regex("[?&]uddg=([^&]+)").find(rawUrl)?.groupValues?.get(1)
-                        ?.let { runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrNull() } ?: rawUrl
-                    if (!target.startsWith("http")) continue
-                    val title = clean(anchor.groupValues[2])
-                    val snippet = Regex("(?is)<(?:a|div)[^>]*class=\"result__snippet\"[^>]*>(.*?)</(?:a|div)>")
-                        .find(part)?.groupValues?.get(1)?.let(::clean).orEmpty()
-                    if (title.isNotBlank()) results.putIfAbsent(target, RouterResearchResult(title, target, snippet))
+        val fw = firmware.trim()
+        val officialHosts = officialDomains.entries
+            .firstOrNull { manufacturer.lowercase().replace(" ", "").contains(it.key.replace(" ", "")) }
+            ?.value.orEmpty()
+
+        val queries = buildList {
+            if (officialHosts.isNotEmpty()) {
+                officialHosts.forEach { host ->
+                    add("$device site:$host manual support firmware")
                 }
-            } finally {
-                connection.disconnect()
+            }
+            add("$device official support manual specifications")
+            add("$device ${if (fw.isNotBlank()) "firmware $fw " else ""}firmware release notes")
+            add("$device web interface management API SSH SNMP")
+        }.distinct().take(5)
+
+        val candidates = linkedMapOf<String, RouterResearchResult>()
+        for ((index, query) in queries.withIndex()) {
+            val encoded = URLEncoder.encode(query, "UTF-8")
+            var querySucceeded = false
+            val engines = listOf(
+                "Bing RSS" to "https://www.bing.com/search?format=rss&q=$encoded",
+                "DuckDuckGo HTML" to "https://html.duckduckgo.com/html/?q=$encoded"
+            )
+            for ((engine, endpoint) in engines) {
+                try {
+                    val html = requestText(endpoint)
+                    val found = if (engine == "Bing RSS") parseBingRss(html) else parseDuckDuckGo(html)
+                    found.forEach { item ->
+                        val normalized = normalizeUrl(item.url)
+                        if (normalized.startsWith("https://") || normalized.startsWith("http://")) {
+                            val official = isOfficial(normalized, officialHosts)
+                            val old = candidates[normalized]
+                            candidates[normalized] = item.copy(url = normalized, official = official || old?.official == true)
+                        }
+                    }
+                    diagnostics += "Запрос ${index + 1}: $engine — найдено ${found.size} результатов."
+                    querySucceeded = true
+                    if (found.isNotEmpty()) break
+                } catch (e: Exception) {
+                    diagnostics += "Запрос ${index + 1}: $engine — ошибка: ${shortError(e)}"
+                }
+            }
+            if (!querySucceeded) diagnostics += "Запрос ${index + 1}: оба поисковых источника не ответили."
+        }
+
+        val ranked = candidates.values.sortedWith(
+            compareByDescending<RouterResearchResult> { it.official }
+                .thenByDescending { looksLikeDocumentation(it.url, it.title) }
+        ).take(10)
+
+        val enriched = ranked.map { candidate ->
+            try {
+                val pageText = fetchPageText(candidate.url)
+                if (pageText.isBlank()) {
+                    diagnostics += "Страница без извлекаемого текста: ${candidate.url}"
+                    candidate
+                } else {
+                    diagnostics += "Материал загружен: ${candidate.title} (${pageText.length} знаков)."
+                    candidate.copy(content = pageText.take(MAX_PAGE_CHARS))
+                }
+            } catch (e: Exception) {
+                diagnostics += "Не удалось загрузить страницу ${candidate.url}: ${shortError(e)}"
+                candidate
             }
         }
-        return results.values.take(15)
+
+        val usable = enriched.filter { it.snippet.isNotBlank() || it.content.isNotBlank() }
+        diagnostics += "Итого: кандидатов ${candidates.size}, пригодных материалов ${usable.size}; официальных доменов ${usable.count { it.official }}."
+        return RouterSearchReport(usable, diagnostics)
     }
 
-    private fun clean(value: String): String = decodeHtml(value.replace(Regex("(?is)<[^>]+>"), " "))
-        .replace(Regex("\\s+"), " ").trim()
+    private fun requestText(address: String): String {
+        var last: Exception? = null
+        repeat(2) { attempt ->
+            var connection: HttpURLConnection? = null
+            try {
+                connection = (URL(address).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = CONNECT_TIMEOUT
+                    readTimeout = READ_TIMEOUT
+                    instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124 Mobile Safari/537.36")
+                    setRequestProperty("Accept", "text/html,application/rss+xml,application/xml;q=0.9,*/*;q=0.8")
+                    setRequestProperty("Accept-Language", "ru-RU,ru;q=0.9,en-US;q=0.7,en;q=0.6")
+                }
+                val code = connection.responseCode
+                if (code !in 200..299) throw IllegalStateException("HTTP $code")
+                return connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText().take(1_500_000) }
+            } catch (e: Exception) {
+                last = e
+                if (attempt == 0) TimeUnit.MILLISECONDS.sleep(350)
+            } finally {
+                connection?.disconnect()
+            }
+        }
+        throw last ?: IllegalStateException("Неизвестная ошибка сети")
+    }
 
-    private fun decodeHtml(value: String): String = value
-        .replace("&amp;", "&").replace("&quot;", "\"").replace("&#x27;", "'")
-        .replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">")
+    private fun parseBingRss(xml: String): List<RouterResearchResult> {
+        val doc = Jsoup.parse(xml, "", Parser.xmlParser())
+        return doc.select("item").mapNotNull { item ->
+            val title = item.selectFirst("title")?.text()?.trim().orEmpty()
+            val link = item.selectFirst("link")?.text()?.trim().orEmpty()
+            val snippet = item.selectFirst("description")?.text()?.trim().orEmpty()
+            if (title.isBlank() || link.isBlank()) null else RouterResearchResult(title, link, snippet)
+        }
+    }
+
+    private fun parseDuckDuckGo(html: String): List<RouterResearchResult> {
+        val doc = Jsoup.parse(html)
+        return doc.select(".result").mapNotNull { block ->
+            val anchor = block.selectFirst("a.result__a") ?: return@mapNotNull null
+            val href = anchor.attr("href")
+            val title = anchor.text().trim()
+            val snippet = block.selectFirst(".result__snippet")?.text()?.trim().orEmpty()
+            val target = runCatching {
+                val uri = java.net.URI(href)
+                val query = uri.rawQuery.orEmpty()
+                val uddg = query.split("&").firstOrNull { it.startsWith("uddg=") }?.substringAfter("=")
+                if (uddg != null) java.net.URLDecoder.decode(uddg, "UTF-8") else href
+            }.getOrDefault(href)
+            if (title.isBlank() || target.isBlank()) null else RouterResearchResult(title, target, snippet)
+        }
+    }
+
+    private fun fetchPageText(address: String): String {
+        val html = requestText(address)
+        val doc = Jsoup.parse(html, address)
+        doc.select("script,style,noscript,svg,nav,footer,header,form,iframe").remove()
+        val title = doc.title().take(250)
+        val description = doc.selectFirst("meta[name=description]")?.attr("content").orEmpty()
+        val body = doc.body()?.text().orEmpty()
+        return listOf("TITLE: $title", "DESCRIPTION: $description", body)
+            .filter { it.isNotBlank() }.joinToString("\n").replace(Regex("\\s+"), " ").trim()
+    }
+
+    private fun isOfficial(address: String, hosts: List<String>): Boolean {
+        val host = runCatching { URL(address).host.lowercase() }.getOrDefault("")
+        return hosts.any { host == it || host.endsWith(".$it") }
+    }
+
+    private fun looksLikeDocumentation(url: String, title: String): Boolean {
+        val text = "$url $title".lowercase()
+        return listOf("support", "download", "manual", "user-guide", "firmware", "documentation", "faq").any { it in text }
+    }
+
+    private fun normalizeUrl(value: String): String = value.trim().replace("&amp;", "&")
+        .takeIf { it.startsWith("https://") || it.startsWith("http://") }.orEmpty()
+
+    private fun shortError(error: Exception): String =
+        (error.message ?: error.javaClass.simpleName).replace(Regex("\\s+"), " ").take(180)
 }

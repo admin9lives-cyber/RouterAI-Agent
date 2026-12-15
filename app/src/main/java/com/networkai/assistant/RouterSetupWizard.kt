@@ -107,7 +107,7 @@ fun RouterSetupWizard() {
                                 value = manualValues[field.key] ?: "",
                                 onValueChange = { value -> manualValues[field.key] = value.filter(Char::isDigit).take(4); report = "" },
                                 label = { Text(field.label) },
-                                placeholder = { Text("Например,  vlan 35") },
+                                placeholder = { Text("Например, 35") },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true
                             )

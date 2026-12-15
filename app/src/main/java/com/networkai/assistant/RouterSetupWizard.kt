@@ -91,6 +91,7 @@ fun RouterSetupWizard() {
                         outcome.fold(
                             onSuccess = { report ->
                                 knowledgeReport = report.analysis
+                                researchDiagnostics = report.diagnostics
                                 researchMessage = "Внутренний анализ завершён. Собрано материалов: ${report.sourceCount}. Заметка сохранена локально для этой модели."
                             },
                             onFailure = { error ->
@@ -106,7 +107,16 @@ fun RouterSetupWizard() {
                 Text(researchMessage, style = MaterialTheme.typography.bodySmall)
             }
             if (knowledgeReport.isNotBlank()) {
-                Text("Внутренняя база знаний устройства сформирована и сохранена. Она будет использоваться при подготовке плана настройки.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                Text("Внутренняя база знаний устройства сформирована и сохранена локально. Она будет использоваться при подготовке плана настройки.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            }
+            if (researchDiagnostics.isNotEmpty()) {
+                var showResearchLog by remember { mutableStateOf(false) }
+                TextButton(onClick = { showResearchLog = !showResearchLog }) {
+                    Text(if (showResearchLog) "Скрыть журнал поиска" else "Показать журнал поиска")
+                }
+                if (showResearchLog) researchDiagnostics.forEach { line ->
+                    Text("• $line", style = MaterialTheme.typography.bodySmall)
+                }
             }
 
             HorizontalDivider()

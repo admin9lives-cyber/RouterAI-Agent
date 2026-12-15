@@ -74,21 +74,32 @@ object RouterModelResearch {
             var querySucceeded = false
             val engines = listOf(
                 "Bing RSS" to "https://www.bing.com/search?format=rss&q=$encoded",
-                "DuckDuckGo HTML" to "https://html.duckduckgo.com/html/?q=$encoded"
+                "Bing HTML" to "https://www.bing.com/search?q=$encoded",
+                "DuckDuckGo HTML" to "https://html.duckduckgo.com/html/?q=$encoded",
+                "DuckDuckGo Lite" to "https://lite.duckduckgo.com/lite/?q=$encoded"
             )
             for ((engine, endpoint) in engines) {
                 try {
                     val html = requestText(endpoint)
-                    val found = if (engine == "Bing RSS") parseBingRss(html) else parseDuckDuckGo(html)
+                    val found = when (engine) {
+                        "Bing RSS" -> parseBingRss(html)
+                        "Bing HTML" -> parseBingHtml(html)
+                        "DuckDuckGo HTML" -> parseDuckDuckGo(html)
+                        else -> parseDuckDuckGoLite(html)
+                    }
                     found.forEach { item ->
                         val normalized = normalizeUrl(item.url)
                         if (normalized.startsWith("https://") || normalized.startsWith("http://")) {
                             val official = isOfficial(normalized, officialHosts)
-                            val old = candidates[normalized]
-                            candidates[normalized] = item.copy(url = normalized, official = official || old?.official == true)
+                            val previous = candidates[normalized]
+                            candidates[normalized] = item.copy(url = normalized, official = official || previous?.official == true)
                         }
                     }
-                    diagnostics += "Запрос ${index + 1}: $engine — найдено ${found.size} результатов."
+                    val pageHint = if (found.isEmpty()) {
+                        val pageTitle = Jsoup.parse(html).title().take(80)
+                        "; страница $pageTitle, ${html.length} знаков"
+                    } else ""
+                    diagnostics += "Запрос ${index + 1}: $engine — найдено ${found.size} результатов$pageHint."
                     querySucceeded = true
                     if (found.isNotEmpty()) break
                 } catch (e: Exception) {
@@ -153,35 +164,67 @@ object RouterModelResearch {
 
     private fun parseBingRss(xml: String): List<RouterResearchResult> {
         val doc = Jsoup.parse(xml, "", Parser.xmlParser())
-        return doc.select("item").mapNotNull { item ->
+        val entries = doc.select("item, entry")
+        return entries.mapNotNull { item ->
             val title = item.selectFirst("title")?.text()?.trim().orEmpty()
-            val link = item.selectFirst("link")?.text()?.trim().orEmpty()
-            val snippet = item.selectFirst("description")?.text()?.trim().orEmpty()
+            val linkElement = item.selectFirst("link")
+            val link = linkElement?.attr("href")?.takeIf(String::isNotBlank)
+                ?: linkElement?.text()?.trim().orEmpty()
+            val snippet = (item.selectFirst("description") ?: item.selectFirst("summary") ?: item.selectFirst("content"))?.text()?.trim().orEmpty()
+            if (title.isBlank() || link.isBlank()) null else RouterResearchResult(title, link, snippet)
+        }
+    }
+
+    private fun parseBingHtml(html: String): List<RouterResearchResult> {
+        val doc = Jsoup.parse(html)
+        return doc.select("li.b_algo").mapNotNull { block ->
+            val anchor = block.selectFirst("h2 a") ?: return@mapNotNull null
+            val title = anchor.text().trim()
+            val link = anchor.absUrl("href").ifBlank { anchor.attr("href") }
+            val snippet = block.selectFirst(".b_caption p, p")?.text()?.trim().orEmpty()
             if (title.isBlank() || link.isBlank()) null else RouterResearchResult(title, link, snippet)
         }
     }
 
     private fun parseDuckDuckGo(html: String): List<RouterResearchResult> {
         val doc = Jsoup.parse(html)
-        return doc.select(".result").mapNotNull { block ->
-            val anchor = block.selectFirst("a.result__a") ?: return@mapNotNull null
-            val href = anchor.attr("href")
+        val blocks = doc.select(".result, .web-result, .results_links")
+        return blocks.mapNotNull { block ->
+            val anchor = block.selectFirst("a.result__a, a.result-link, a[data-testid=result-title-a]")
+                ?: return@mapNotNull null
+            val href = anchor.absUrl("href").ifBlank { anchor.attr("href") }
             val title = anchor.text().trim()
-            val snippet = block.selectFirst(".result__snippet")?.text()?.trim().orEmpty()
-            val target = runCatching {
-                val uri = java.net.URI(href)
-                val query = uri.rawQuery.orEmpty()
-                val uddg = query.split("&").firstOrNull { it.startsWith("uddg=") }?.substringAfter("=")
-                if (uddg != null) java.net.URLDecoder.decode(uddg, "UTF-8") else href
-            }.getOrDefault(href)
-            val absoluteTarget = when {
-                target.startsWith("//") -> "https:$target"
-                target.startsWith("/") -> "https://duckduckgo.com$target"
-                else -> target
-            }
-            if (title.isBlank() || absoluteTarget.isBlank()) null else RouterResearchResult(title, absoluteTarget, snippet)
+            val snippet = block.selectFirst(".result__snippet, .result-snippet, [data-result=snippet]")?.text()?.trim().orEmpty()
+            val target = unwrapSearchUrl(href)
+            if (title.isBlank() || target.isBlank()) null else RouterResearchResult(title, target, snippet)
         }
     }
+
+    private fun parseDuckDuckGoLite(html: String): List<RouterResearchResult> {
+        val doc = Jsoup.parse(html)
+        return doc.select("a.result-link, a.result__a").mapNotNull { anchor ->
+            val title = anchor.text().trim()
+            val href = anchor.absUrl("href").ifBlank { anchor.attr("href") }
+            val block = anchor.parent()?.parent()
+            val snippet = block?.text().orEmpty().removePrefix(title).trim()
+            val target = unwrapSearchUrl(href)
+            if (title.isBlank() || target.isBlank()) null else RouterResearchResult(title, target, snippet)
+        }
+    }
+
+    private fun unwrapSearchUrl(href: String): String = runCatching {
+        val uri = java.net.URI(href)
+        val query = uri.rawQuery.orEmpty()
+        val encoded = query.split("&").firstOrNull {
+            it.startsWith("uddg=") || it.startsWith("url=")
+        }?.substringAfter("=")
+        val unwrapped = if (encoded != null) java.net.URLDecoder.decode(encoded, "UTF-8") else href
+        when {
+            unwrapped.startsWith("//") -> "https:$unwrapped"
+            unwrapped.startsWith("/") -> "https://duckduckgo.com$unwrapped"
+            else -> unwrapped
+        }
+    }.getOrDefault(href)
 
     private fun fetchPageText(address: String): String {
         val html = requestText(address)

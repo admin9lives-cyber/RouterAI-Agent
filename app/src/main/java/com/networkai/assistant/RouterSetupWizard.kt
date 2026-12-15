@@ -35,7 +35,8 @@ fun RouterSetupWizard() {
                 SetupField("wan_provider", "Дополнительные требования", listOf("Без дополнительных требований", "Клонирование MAC-адреса", "MTU по требованиям провайдера", "Параметры уточнить автоматически"), singleChoice = false)
             )),
             SetupTask("iptv", "IPTV", listOf(
-                SetupField("iptv_provider", "Подключение IPTV", listOf("Через отдельный LAN-порт", "Через Wi-Fi / локальную сеть", "Через приставку провайдера", "Не используется")),
+                SetupField("iptv_provider", "Подключение IPTV", listOf("Через отдельный LAN-порт", "Через общую локальную сеть", "Через приставку провайдера", "Не используется")),
+                SetupField("iptv_port", "Порт роутера для IPTV-приставки", listOf("LAN 1", "LAN 2", "LAN 3", "LAN 4", "Определить автоматически", "Не назначать отдельный порт")),
                 SetupField("iptv_vlan", "VLAN ID IPTV (если требуется)", manual = true),
                 SetupField("iptv_mode", "Multicast / IGMP", listOf("IGMP Proxy", "IGMP Snooping", "Оба механизма", "Автоматически", "Не требуется"), singleChoice = false)
             )),
@@ -98,7 +99,7 @@ fun RouterSetupWizard() {
             if (selected.isNotEmpty()) {
                 HorizontalDivider()
                 Text("3. Параметры выбранных задач", style = MaterialTheme.typography.titleMedium)
-                Text("Стандартные параметры выбираются галочками. Вручную вводится только VLAN ID, если он нужен.", style = MaterialTheme.typography.bodySmall)
+                Text("Один вариант выбирается переключателем, совместимые параметры — флажками. Обязательные значения, например VLAN ID, вводятся отдельно.", style = MaterialTheme.typography.bodySmall)
                 tasks.filter { it.id in selected }.forEach { task ->
                     Text(task.title, style = MaterialTheme.typography.titleSmall)
                     task.fields.forEach { field ->
@@ -116,15 +117,21 @@ fun RouterSetupWizard() {
                             field.options.forEach { option ->
                                 val checked = option in (selections[field.key] ?: emptySet())
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-                                    Checkbox(checked = checked, onCheckedChange = { enabled ->
-                                        val old = selections[field.key] ?: emptySet()
-                                        selections[field.key] = when {
-                                            enabled && field.singleChoice -> setOf(option)
-                                            enabled -> old + option
-                                            else -> old - option
-                                        }
-                                        report = ""
-                                    })
+                                    if (field.singleChoice) {
+                                        RadioButton(
+                                            selected = checked,
+                                            onClick = {
+                                                selections[field.key] = setOf(option)
+                                                report = ""
+                                            }
+                                        )
+                                    } else {
+                                        Checkbox(checked = checked, onCheckedChange = { enabled ->
+                                            val old = selections[field.key] ?: emptySet()
+                                            selections[field.key] = if (enabled) old + option else old - option
+                                            report = ""
+                                        })
+                                    }
                                     Text(option, modifier = Modifier.padding(top = 12.dp))
                                 }
                             }

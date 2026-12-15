@@ -50,25 +50,7 @@ fun RouterSetupWizard() {
                 SetupField("sip_devices", "Оборудование", listOf("IP-телефон", "Аналоговый телефон через ATA", "Телефонный порт роутера", "Программный SIP-клиент"), singleChoice = false),
                 SetupField("sip_notes", "Особенности подключения", listOf("Работает напрямую", "Требуется NAT / SIP ALG проверка", "Требуется отдельная VLAN", "Определить автоматически"), singleChoice = false)
             )),
-            SetupTask("dns", "DNS и доступ к сайтам", listOf(
-                SetupField("dns_issue", "Проблема доступа", listOf("Сайты долго открываются", "Не загружаются изображения", "Некоторые сайты не открываются", "Проблемы только в отдельных приложениях", "Ошибки DNS", "Проблем нет"), singleChoice = false),
-                SetupField("dns_preference", "Режим DNS", listOf("Автоматически от провайдера", "Публичный DNS", "Защищённый DNS (DoH / DoT)", "Раздельные DNS для разных доменов"))
-            )),
-            SetupTask("quic", "QUIC / HTTP3", listOf(
-                SetupField("quic_scope", "Область проверки", listOf("Весь трафик сети", "Отдельные устройства", "Отдельные приложения", "Только UDP-порт 443")),
-                SetupField("quic_action", "Предпочтительное действие", listOf("Только диагностика", "Проверить доступность QUIC", "Временно проверить блокировку UDP/443"))
-            )),
-            SetupTask("gaming", "Игры / QoS", listOf(
-                SetupField("gaming_devices", "Игровые устройства", listOf("Телефон / планшет", "Игровой ПК", "Консоль", "Несколько устройств"), singleChoice = false),
-                SetupField("gaming_apps", "Тип игр", listOf("Онлайн-шутеры", "MMORPG / RPG", "Гонки", "Облачный гейминг", "Все игры"), singleChoice = false),
-                SetupField("gaming_goal", "Цель оптимизации", listOf("Снизить задержку", "Снизить потери пакетов", "Снизить джиттер", "Сбалансировать нагрузку"), singleChoice = false)
-            )),
-            SetupTask("security", "Безопасность / Firewall", listOf(
-                SetupField("security_goal", "Что проверить", listOf("Пароль администратора", "Защита Wi-Fi", "WPS", "Удалённое управление", "UPnP", "Правила Firewall", "Обновление прошивки"), singleChoice = false)
-            )),
-            SetupTask("nat", "NAT / порты / маршрутизация", listOf(
-                SetupField("nat_need", "Тип настройки", listOf("Переадресация портов", "UPnP", "DMZ", "Статический маршрут", "Проверка двойного NAT", "IPv6"), singleChoice = false)
-            ))
+
         )
     }
 

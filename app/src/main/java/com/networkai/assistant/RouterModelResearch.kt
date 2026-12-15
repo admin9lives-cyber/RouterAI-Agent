@@ -13,7 +13,8 @@ data class RouterResearchResult(
     val snippet: String,
     val content: String = "",
     val official: Boolean = false,
-    val forum: Boolean = false
+    val forum: Boolean = false,
+    val referenceGuide: Boolean = false
 )
 
 data class RouterSearchReport(
@@ -29,6 +30,9 @@ object RouterModelResearch {
     private const val CONNECT_TIMEOUT = 10_000
     private const val READ_TIMEOUT = 12_000
     private const val MAX_PAGE_CHARS = 7_000
+
+    // Independent practical setup guides (not manufacturer documentation).
+    private val referenceGuideDomains = listOf("nastroisam.ru")
 
     // Community sources are searched separately from vendor documentation.
     private val forumDomains = listOf(
@@ -78,6 +82,7 @@ object RouterModelResearch {
                 }
             }
             add("$device official support manual specifications")
+            add("$device site:nastroisam.ru")
             add("$device ${if (fw.isNotBlank()) "firmware $fw " else ""}firmware release notes")
             add("$device web interface management API SSH SNMP")
 
@@ -114,11 +119,13 @@ object RouterModelResearch {
                         if (normalized.startsWith("https://") || normalized.startsWith("http://")) {
                             val official = isOfficial(normalized, officialHosts)
                             val forum = isForum(normalized)
+                            val referenceGuide = isReferenceGuide(normalized)
                             val previous = candidates[normalized]
                             candidates[normalized] = item.copy(
                                 url = normalized,
                                 official = official || previous?.official == true,
-                                forum = forum || previous?.forum == true
+                                forum = forum || previous?.forum == true,
+                                referenceGuide = referenceGuide || previous?.referenceGuide == true
                             )
                         }
                     }
@@ -138,6 +145,7 @@ object RouterModelResearch {
 
         val ranked = candidates.values.sortedWith(
             compareByDescending<RouterResearchResult> { it.official }
+                .thenByDescending { it.referenceGuide }
                 .thenByDescending { it.forum }
                 .thenByDescending { looksLikeDocumentation(it.url, it.title) }
         ).take(18)
@@ -159,7 +167,7 @@ object RouterModelResearch {
         }
 
         val usable = enriched.filter { it.snippet.isNotBlank() || it.content.isNotBlank() }
-        diagnostics += "Итого: кандидатов ${candidates.size}, пригодных материалов ${usable.size}; официальных доменов ${usable.count { it.official }}, материалов с форумов ${usable.count { it.forum }}."
+        diagnostics += "Итого: кандидатов ${candidates.size}, пригодных материалов ${usable.size}; официальных доменов ${usable.count { it.official }}, практических инструкций nastroisam.ru ${usable.count { it.referenceGuide }}, материалов с форумов ${usable.count { it.forum }}."
         return RouterSearchReport(usable, diagnostics)
     }
 
@@ -263,6 +271,11 @@ object RouterModelResearch {
         val body = doc.body()?.text().orEmpty()
         return listOf("TITLE: $title", "DESCRIPTION: $description", body)
             .filter { it.isNotBlank() }.joinToString("\n").replace(Regex("\\s+"), " ").trim()
+    }
+
+    private fun isReferenceGuide(address: String): Boolean {
+        val host = runCatching { URL(address).host.lowercase() }.getOrDefault("")
+        return referenceGuideDomains.any { host == it || host.endsWith(".$it") }
     }
 
     private fun isForum(address: String): Boolean {

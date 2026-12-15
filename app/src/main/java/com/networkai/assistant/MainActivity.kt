@@ -43,6 +43,7 @@ class MainActivity : ComponentActivity() {
                             Text("RouterAI-Agent", style = MaterialTheme.typography.headlineMedium)
                             Text("Помощник по диагностике и настройке сетевого оборудования")
                         }
+                        item { RouterSetupWizard() }
                         item {
                             Card {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

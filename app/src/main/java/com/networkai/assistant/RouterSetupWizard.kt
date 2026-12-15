@@ -1,8 +1,5 @@
 package com.networkai.assistant
 
-import android.content.Intent
-import android.net.Uri
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -85,7 +82,7 @@ fun RouterSetupWizard() {
     var stage by remember { mutableStateOf("Ожидает заполнения") }
     var researchBusy by remember { mutableStateOf(false) }
     var researchMessage by remember { mutableStateOf("") }
-    var researchResults by remember { mutableStateOf(emptyList<RouterResearchResult>()) }
+    var knowledgeReport by remember { mutableStateOf("") }
     val researchScope = rememberCoroutineScope()
     val context = LocalContext.current
 
@@ -101,22 +98,20 @@ fun RouterSetupWizard() {
                 onClick = {
                     researchBusy = true
                     researchMessage = "Ищем документацию, прошивки и способы управления…"
-                    researchResults = emptyList()
+                    knowledgeReport = ""
                     researchScope.launch {
                         val outcome = withContext(Dispatchers.IO) {
-                            runCatching { RouterModelResearch.search(manufacturer.trim(), model.trim(), firmware.trim()) }
+                            runCatching {
+                                RouterKnowledgeResearch.build(context, manufacturer.trim(), model.trim(), firmware.trim())
+                            }
                         }
                         outcome.fold(
-                            onSuccess = { results ->
-                                researchResults = results
-                                researchMessage = if (results.isEmpty()) {
-                                    "Поиск завершился, но поисковая система не вернула читаемые результаты. Откройте веб-поиск и проверьте модель вручную."
-                                } else {
-                                    "Найдено источников: ${results.size}. Это результаты поиска, а не подтверждённые характеристики устройства."
-                                }
+                            onSuccess = { report ->
+                                knowledgeReport = report.analysis
+                                researchMessage = "Внутренний анализ завершён. Собрано материалов: ${report.sourceCount}. Заметка сохранена локально для этой модели."
                             },
                             onFailure = { error ->
-                                researchMessage = "Не удалось выполнить поиск: ${error.message ?: "ошибка сети"}"
+                                researchMessage = "Не удалось собрать базу знаний: ${error.message ?: "ошибка"}"
                             }
                         )
                         researchBusy = false
@@ -126,27 +121,12 @@ fun RouterSetupWizard() {
             ) { Text(if (researchBusy) "Идёт поиск…" else "Найти информацию о роутере") }
             if (researchMessage.isNotBlank()) {
                 Text(researchMessage, style = MaterialTheme.typography.bodySmall)
-                if (researchResults.isEmpty() && !researchBusy) {
-                    OutlinedButton(
-                        onClick = {
-                            val query = Uri.encode("$manufacturer $model router official manual firmware")
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=$query"))) }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Открыть поиск в браузере") }
-                }
             }
-            researchResults.forEach { result ->
-                Column(
-                    Modifier.fillMaxWidth().clickable {
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(result.url))) }
-                    }.padding(vertical = 4.dp)
-                ) {
-                    Text(result.title, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
-                    if (result.snippet.isNotBlank()) Text(result.snippet, style = MaterialTheme.typography.bodySmall)
-                    Text(result.url, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+            if (knowledgeReport.isNotBlank()) {
+                Text("Внутренняя база знаний устройства сформирована и сохранена. Она будет использоваться при подготовке плана настройки.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                OutlinedButton(onClick = { report = knowledgeReport }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Показать технический отчёт")
                 }
-                HorizontalDivider()
             }
 
             HorizontalDivider()

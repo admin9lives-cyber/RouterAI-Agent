@@ -16,7 +16,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 enum class AiProvider(val title: String, val defaultModel: String, val endpoint: String, val kind: Kind, val freeFirst: Boolean) {
     GEMINI("Google Gemini", "gemini-3.8-flash", "https://generativelanguage.googleapis.com/v1beta/models", Kind.GEMINI, true),
-    GROQ("Groq", "llama-3.3-70b-versatile", "https://api.groq.com/openai/v1/chat/completions", Kind.OPENAI, true),
+    GROQ("Groq", "openai/gpt-oss-20b", "https://api.groq.com/openai/v1/chat/completions", Kind.OPENAI, true),
     OPENROUTER("OpenRouter", "meta-llama/llama-3.3-70b-instruct:free", "https://openrouter.ai/api/v1/chat/completions", Kind.OPENAI, true),
     MISTRAL("Mistral", "mistral-small-latest", "https://api.mistral.ai/openai/v1/chat/completions", Kind.OPENAI, true),
     CLOUDFLARE("Cloudflare Workers AI", "@cf/meta/llama-3.1-8b-instruct", "", Kind.CLOUDFLARE, true);
@@ -39,8 +39,13 @@ class SecureAiSettings(context: Context) {
 
     fun load(): AiSettings {
         val provider = runCatching { AiProvider.valueOf(prefs.getString("provider", AiProvider.GEMINI.name)!!) }.getOrDefault(AiProvider.GEMINI)
-        return AiSettings(provider, prefs.getString("model", provider.defaultModel) ?: provider.defaultModel,
-            decrypt(prefs.getString("key", null)), prefs.getString("account", "") ?: "")
+        val savedModel = prefs.getString("model", provider.defaultModel) ?: provider.defaultModel
+        // Migrate existing installations away from the retired Groq model automatically.
+        val model = if (provider == AiProvider.GROQ && savedModel == "llama-3.3-70b-versatile") {
+            provider.defaultModel.also { prefs.edit().putString("model", it).apply() }
+        } else savedModel
+        return AiSettings(provider, model, decrypt(prefs.getString("key", null)),
+            prefs.getString("account", "") ?: "")
     }
 
     private fun secretKey(): SecretKey {

@@ -54,12 +54,30 @@ fun RouterSetupWizard() {
         )
     }
 
-    var manufacturer by remember { mutableStateOf("") }
-    var model by remember { mutableStateOf("") }
-    var firmware by remember { mutableStateOf("") }
-    var selected by remember { mutableStateOf(setOf("wan", "wifi", "iptv")) }
-    val selections = remember { mutableStateMapOf<String, Set<String>>() }
-    val manualValues = remember { mutableStateMapOf<String, String>() }
+    val context = LocalContext.current
+    val draftPrefs = remember(context) { context.getSharedPreferences("router_setup_draft", android.content.Context.MODE_PRIVATE) }
+    var manufacturer by remember { mutableStateOf(draftPrefs.getString("manufacturer", "") ?: "") }
+    var model by remember { mutableStateOf(draftPrefs.getString("model", "") ?: "") }
+    var firmware by remember { mutableStateOf(draftPrefs.getString("firmware", "") ?: "") }
+    var selected by remember {
+        mutableStateOf(draftPrefs.getStringSet("selected_tasks", setOf("wan", "wifi", "iptv"))?.toSet() ?: setOf("wan", "wifi", "iptv"))
+    }
+    val selections = remember {
+        mutableStateMapOf<String, Set<String>>().apply {
+            tasks.flatMap { it.fields }.filterNot { it.manual }.forEach { field ->
+                val saved = draftPrefs.getStringSet("selection_${field.key}", emptySet())?.toSet().orEmpty()
+                if (saved.isNotEmpty()) put(field.key, saved)
+            }
+        }
+    }
+    val manualValues = remember {
+        mutableStateMapOf<String, String>().apply {
+            tasks.flatMap { it.fields }.filter { it.manual }.forEach { field ->
+                val saved = draftPrefs.getString("manual_${field.key}", null)
+                if (saved != null) put(field.key, saved)
+            }
+        }
+    }
     var report by remember { mutableStateOf("") }
     var stage by remember { mutableStateOf("Ожидает заполнения") }
     var researchBusy by remember { mutableStateOf(false) }
@@ -69,15 +87,14 @@ fun RouterSetupWizard() {
     var researchDiagnostics by remember { mutableStateOf(emptyList<String>()) }
     var showResearchLog by remember { mutableStateOf(false) }
     val researchScope = rememberCoroutineScope()
-    val context = LocalContext.current
 
     Card {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Мастер настройки роутера", style = MaterialTheme.typography.titleLarge)
             Text("1. Укажите устройство. Версию прошивки можно оставить пустой — агент попробует определить её при подключении.", style = MaterialTheme.typography.bodySmall)
-            OutlinedTextField(manufacturer, { manufacturer = it; report = "" }, label = { Text("Производитель") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            OutlinedTextField(model, { model = it; report = "" }, label = { Text("Модель роутера") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            OutlinedTextField(firmware, { firmware = it; report = "" }, label = { Text("Версия прошивки (необязательно)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(manufacturer, { manufacturer = it; draftPrefs.edit().putString("manufacturer", it).apply(); report = "" }, label = { Text("Производитель") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(model, { model = it; draftPrefs.edit().putString("model", it).apply(); report = "" }, label = { Text("Модель роутера") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(firmware, { firmware = it; draftPrefs.edit().putString("firmware", it).apply(); report = "" }, label = { Text("Версия прошивки (необязательно)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             Button(
                 enabled = !researchBusy && manufacturer.isNotBlank() && model.isNotBlank(),
                 onClick = {
@@ -129,6 +146,7 @@ fun RouterSetupWizard() {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
                     Checkbox(checked = task.id in selected, onCheckedChange = { checked ->
                         selected = if (checked) selected + task.id else selected - task.id
+                        draftPrefs.edit().putStringSet("selected_tasks", selected).apply()
                         report = ""
                     })
                     Text(task.title, modifier = Modifier.padding(top = 12.dp))
@@ -149,6 +167,7 @@ fun RouterSetupWizard() {
                                     val digits = value.filter(Char::isDigit).take(if (field.key.endsWith("_priority")) 1 else 4)
                                     if (!field.key.endsWith("_priority") || digits.isEmpty() || digits[0] in '0'..'7') {
                                         manualValues[field.key] = digits
+                                        draftPrefs.edit().putString("manual_${field.key}", digits).apply()
                                     }
                                     report = ""
                                 },
@@ -167,6 +186,7 @@ fun RouterSetupWizard() {
                                             selected = checked,
                                             onClick = {
                                                 selections[field.key] = setOf(option)
+                                                draftPrefs.edit().putStringSet("selection_${field.key}", setOf(option)).apply()
                                                 report = ""
                                             }
                                         )
@@ -174,6 +194,7 @@ fun RouterSetupWizard() {
                                         Checkbox(checked = checked, onCheckedChange = { enabled ->
                                             val old = selections[field.key] ?: emptySet()
                                             selections[field.key] = if (enabled) old + option else old - option
+                                            draftPrefs.edit().putStringSet("selection_${field.key}", selections[field.key].orEmpty()).apply()
                                             report = ""
                                         })
                                     }

@@ -29,13 +29,16 @@ class MainActivity : ComponentActivity() {
                     val networkState = remember { LocalNetworkStatus.read(this@MainActivity) }
                     var gateway by remember { mutableStateOf("Не определён") }
                     var endpoints by remember { mutableStateOf(emptyList<String>()) }
+                    val formPrefs = remember { getSharedPreferences("router_app_form_drafts", MODE_PRIVATE) }
                     var settings by remember { mutableStateOf(secureSettings.load()) }
                     var apiKey by remember { mutableStateOf(settings.apiKey) }
                     var accountId by remember { mutableStateOf(settings.accountId) }
                     var providerMenu by remember { mutableStateOf(false) }
                     var busy by remember { mutableStateOf(false) }
                     var aiResult by remember { mutableStateOf("") }
-                    var symptoms by remember { mutableStateOf("Ozon медленно загружает изображения, через VPN работает быстро. DNS и MTU уже проверялись.") }
+                    var symptoms by remember {
+                        mutableStateOf(formPrefs.getString("symptoms", "Ozon медленно загружает изображения, через VPN работает быстро. DNS и MTU уже проверялись.") ?: "")
+                    }
                     var proposals by remember { mutableStateOf(emptyList<FixProposal>()) }
 
                     LazyColumn(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -117,13 +120,14 @@ class MainActivity : ComponentActivity() {
                                             AiProvider.entries.forEach { p -> DropdownMenuItem(text = { Text(p.title) }, onClick = {
                                                 settings = settings.copy(provider = p, model = p.defaultModel)
                                                 apiKey = ""; accountId = ""; aiResult = ""; providerMenu = false
+                                                secureSettings.save(settings)
                                             }) }
                                         }
                                     }
-                                    OutlinedTextField(value = settings.model, onValueChange = { settings = settings.copy(model = it) }, label = { Text("Модель") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                                    OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, label = { Text("API-ключ") }, modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+                                    OutlinedTextField(value = settings.model, onValueChange = { settings = settings.copy(model = it); secureSettings.save(settings.copy(apiKey = apiKey, accountId = accountId)) }, label = { Text("Модель") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                    OutlinedTextField(value = apiKey, onValueChange = { apiKey = it; secureSettings.save(settings.copy(apiKey = it, accountId = accountId)) }, label = { Text("API-ключ") }, modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
                                     if (settings.provider == AiProvider.CLOUDFLARE) {
-                                        OutlinedTextField(value = accountId, onValueChange = { accountId = it }, label = { Text("Cloudflare Account ID") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                        OutlinedTextField(value = accountId, onValueChange = { accountId = it; secureSettings.save(settings.copy(apiKey = apiKey, accountId = it)) }, label = { Text("Cloudflare Account ID") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Button(onClick = {
@@ -149,7 +153,7 @@ class MainActivity : ComponentActivity() {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Text("AI AutoFix — диагностика", style = MaterialTheme.typography.titleLarge)
                                     Text("Локальные правила выполняются на телефоне без интернета. Сейчас модуль диагностирует и предлагает безопасные шаги; прямое изменение параметров роутера появится после реализации адаптеров управления для конкретных моделей.", style = MaterialTheme.typography.bodySmall)
-                                    OutlinedTextField(value = symptoms, onValueChange = { symptoms = it }, label = { Text("Симптомы сети") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+                                    OutlinedTextField(value = symptoms, onValueChange = { symptoms = it; formPrefs.edit().putString("symptoms", it).apply() }, label = { Text("Симптомы сети") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
                                     Button(onClick = { proposals = AutoFix.analyze(symptoms) }) { Text("Проанализировать") }
                                     proposals.forEach { p ->
                                         HorizontalDivider()

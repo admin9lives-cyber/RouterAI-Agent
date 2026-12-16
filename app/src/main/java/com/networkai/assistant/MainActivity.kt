@@ -118,7 +118,7 @@ class MainActivity : ComponentActivity() {
                                         OutlinedButton(onClick = { providerMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("Провайдер: ${settings.provider.title}") }
                                         DropdownMenu(expanded = providerMenu, onDismissRequest = { providerMenu = false }) {
                                             AiProvider.entries.forEach { p -> DropdownMenuItem(text = { Text(p.title) }, onClick = {
-                                                settings = settings.copy(provider = p, model = p.defaultModel)
+                                                settings = settings.copy(provider = p, model = p.defaultModel, apiKey = "", accountId = "")
                                                 apiKey = ""; accountId = ""; aiResult = ""; providerMenu = false
                                                 secureSettings.save(settings)
                                             }) }

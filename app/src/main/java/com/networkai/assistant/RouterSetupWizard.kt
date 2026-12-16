@@ -32,6 +32,11 @@ fun RouterSetupWizard() {
     var iptvVlanEnabled by remember { mutableStateOf(prefs.getBoolean("iptv_vlan_enabled", false)) }
     var iptvVlan by remember { mutableStateOf(prefs.getString("iptv_vlan", "") ?: "") }
     var iptvPriority by remember { mutableStateOf(prefs.getString("iptv_priority", "") ?: "") }
+    var sipEnabled by remember { mutableStateOf(prefs.getBoolean("sip_enabled", false)) }
+    var sipServer by remember { mutableStateOf(prefs.getString("sip_server", "") ?: "") }
+    var sipPort by remember { mutableStateOf(prefs.getString("sip_port", "5060") ?: "5060") }
+    var sipUsername by remember { mutableStateOf(prefs.getString("sip_username", "") ?: "") }
+    var sipDomain by remember { mutableStateOf(prefs.getString("sip_domain", "") ?: "") }
     var status by remember { mutableStateOf("Заполните сведения о роутере и параметрах провайдера.") }
     var researchBusy by remember { mutableStateOf(false) }
     var research by remember { mutableStateOf("") }
@@ -46,10 +51,13 @@ fun RouterSetupWizard() {
             .putString("wan_type", wanType).putBoolean("wan_vlan_enabled", wanVlanEnabled)
             .putString("wan_vlan", wanVlan).putString("wan_priority", wanPriority)
             .putBoolean("iptv_enabled", iptvEnabled).putBoolean("iptv_vlan_enabled", iptvVlanEnabled)
-            .putString("iptv_vlan", iptvVlan).putString("iptv_priority", iptvPriority).apply()
+            .putString("iptv_vlan", iptvVlan).putString("iptv_priority", iptvPriority)
+            .putBoolean("sip_enabled", sipEnabled).putString("sip_server", sipServer)
+            .putString("sip_port", sipPort).putString("sip_username", sipUsername)
+            .putString("sip_domain", sipDomain).apply()
     }
 
-    val config = remember(manufacturer, model, hardware, firmware, wanType, wanVlanEnabled, wanVlan, wanPriority, iptvEnabled, iptvVlanEnabled, iptvVlan, iptvPriority, research) {
+    val config = remember(manufacturer, model, hardware, firmware, wanType, wanVlanEnabled, wanVlan, wanPriority, iptvEnabled, iptvVlanEnabled, iptvVlan, iptvPriority, sipEnabled, sipServer, sipPort, sipUsername, sipDomain, research) {
         JSONObject().apply {
             put("schema_version", 1)
             put("device", JSONObject().put("manufacturer", manufacturer).put("model", model).put("hardware_revision", hardware).put("firmware", firmware))
@@ -58,6 +66,9 @@ fun RouterSetupWizard() {
             put("iptv", JSONObject().put("enabled", iptvEnabled).put("vlan_enabled", iptvEnabled && iptvVlanEnabled)
                 .put("vlan_id", if (iptvEnabled && iptvVlanEnabled) iptvVlan else "")
                 .put("vlan_priority", if (iptvEnabled && iptvVlanEnabled) iptvPriority else ""))
+            put("sip", JSONObject().put("enabled", sipEnabled).put("registrar", sipServer)
+                .put("port", sipPort).put("username", sipUsername).put("domain", sipDomain)
+                .put("password_required_during_apply", sipEnabled))
             put("device_research", research)
             put("apply_status", "not_applied")
         }.toString(2)
@@ -130,7 +141,21 @@ fun RouterSetupWizard() {
             }
 
             HorizontalDivider()
-            Text("Этап 4. Конфигурационный файл", style = MaterialTheme.typography.titleMedium)
+            Text("Этап 4. SIP / телефония", style = MaterialTheme.typography.titleMedium)
+            Row {
+                Checkbox(sipEnabled, { sipEnabled = it; saveDraft() })
+                Text("Настроить SIP-телефонию", modifier = Modifier.padding(top = 12.dp))
+            }
+            if (sipEnabled) {
+                OutlinedTextField(sipServer, { sipServer = it; saveDraft() }, label = { Text("SIP-сервер / Registrar") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(sipPort, { sipPort = it.filter(Char::isDigit).take(5); saveDraft() }, label = { Text("Порт SIP (обычно 5060)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(sipUsername, { sipUsername = it; saveDraft() }, label = { Text("SIP-логин") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(sipDomain, { sipDomain = it; saveDraft() }, label = { Text("SIP-домен (если отличается от сервера)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                Text("Пароль SIP будет запрошен отдельно при применении конфигурации и не попадёт в открытый JSON-файл.", style = MaterialTheme.typography.bodySmall)
+            }
+
+            HorizontalDivider()
+            Text("Этап 5. Конфигурационный файл", style = MaterialTheme.typography.titleMedium)
             Text("В файл попадут выбранные параметры и собранная информация о модели. Пароли и секреты провайдера в файл не записываются.", style = MaterialTheme.typography.bodySmall)
             Button(enabled = manufacturer.isNotBlank() && model.isNotBlank() && research.isNotBlank(), onClick = {
                 saveDraft()
@@ -139,7 +164,7 @@ fun RouterSetupWizard() {
             Text(status, style = MaterialTheme.typography.bodySmall)
 
             HorizontalDivider()
-            Text("Этап 5. Подключение к роутеру", style = MaterialTheme.typography.titleMedium)
+            Text("Этап 6. Подключение к роутеру", style = MaterialTheme.typography.titleMedium)
             Text("После сохранения файла подключите телефон к Wi-Fi роутера и выполните локальную проверку. Данные администратора запрашиваются только на устройстве и не отправляются в AI.", style = MaterialTheme.typography.bodySmall)
             Button(onClick = {
                 scope.launch {

@@ -115,7 +115,7 @@ object LocalRouterEngine {
             } else raw
 
             socket.use {
-                val request = "GET / HTTP/1.1\\r\\nHost: $host\\r\\nConnection: close\\r\\nUser-Agent: RouterAI-Agent\\r\\n\\r\\n"
+                val request = "GET / HTTP/1.1\r\nHost: $host\r\nConnection: close\r\nUser-Agent: RouterAI-Agent\r\n\r\n"
                 it.getOutputStream().write(request.toByteArray(Charsets.US_ASCII))
                 it.getOutputStream().flush()
                 val reader = BufferedReader(InputStreamReader(it.getInputStream(), Charsets.UTF_8))

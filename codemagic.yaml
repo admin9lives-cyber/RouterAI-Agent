@@ -1,13 +1,13 @@
 workflows:
-  android-debug:
-    name: RouterAI-Agent - Android debug APK
+  hyper-calendar-debug:
+    name: Hyper Calendar - Android debug APK
     max_build_duration: 60
     instance_type: mac_mini_m2
     triggering:
       events:
         - push
       branch_patterns:
-        - pattern: main
+        - pattern: hyper-calendar-widget
           include: true
           source: true
     environment:
@@ -20,6 +20,7 @@ workflows:
           /tmp/gradle-8.13/bin/gradle --version
       - name: Build debug APK
         script: |
-          /tmp/gradle-8.13/bin/gradle --no-daemon --stacktrace assembleDebug
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > "$CM_BUILD_DIR/local.properties"
+          /tmp/gradle-8.13/bin/gradle --no-daemon --stacktrace :app:assembleDebug
     artifacts:
-      - app/build/outputs/apk/debug/app-debug.apk
+      - app/build/outputs/apk/debug/*.apk

@@ -7,7 +7,7 @@ workflows:
       events:
         - push
       branch_patterns:
-        - pattern: hyper-calendar-widget
+        - pattern: main
           include: true
           source: true
     environment:

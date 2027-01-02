@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "RouterAI-Agent"
+rootProject.name = "HyperCalendarWidget"
 include(":app")

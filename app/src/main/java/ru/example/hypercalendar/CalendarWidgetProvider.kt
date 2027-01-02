@@ -1,6 +1,5 @@
 package ru.example.hypercalendar
 
-import com.networkai.assistant.R
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider

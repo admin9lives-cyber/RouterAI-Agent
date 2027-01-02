@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.view.View
 import android.widget.RemoteViews
@@ -25,7 +26,7 @@ class CalendarWidgetProvider:AppWidgetProvider(){
    val month=ym.month.getDisplayName(TextStyle.FULL_STANDALONE,Locale("ru")).replaceFirstChar{it.titlecase(Locale("ru"))}
    rv.setTextViewText(R.id.monthTitle,"$month ${ym.year}")
    rv.setColorStateList(R.id.widgetRoot,"setBackgroundTintList",ColorStateList.valueOf(Color.argb(s.alpha.coerceIn(0,100)*255/100,Color.red(s.background),Color.green(s.background),Color.blue(s.background))))
-   if(s.imageUri.isNotEmpty()){try{rv.setImageViewUri(R.id.backgroundImage,Uri.parse(s.imageUri));rv.setViewVisibility(R.id.backgroundImage,View.VISIBLE);rv.setInt(R.id.backgroundImage,"setImageAlpha",s.imageAlpha.coerceIn(0,100)*255/100)}catch(_:Exception){rv.setViewVisibility(R.id.backgroundImage,View.GONE)}}else rv.setViewVisibility(R.id.backgroundImage,View.GONE)
+   if(s.imageUri.isNotEmpty()){try{val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true};BitmapFactory.decodeFile(s.imageUri,bounds);var sample=1;while(bounds.outWidth/sample>1200||bounds.outHeight/sample>1200)sample*=2;val opts=BitmapFactory.Options().apply{inSampleSize=sample};val bitmap=BitmapFactory.decodeFile(s.imageUri,opts)?:throw IllegalStateException("Не удалось декодировать изображение");rv.setImageViewBitmap(R.id.backgroundImage,bitmap);rv.setViewVisibility(R.id.backgroundImage,View.VISIBLE);rv.setInt(R.id.backgroundImage,"setImageAlpha",s.imageAlpha.coerceIn(0,100)*255/100)}catch(_:Exception){rv.setViewVisibility(R.id.backgroundImage,View.GONE)}}else rv.setViewVisibility(R.id.backgroundImage,View.GONE)
    fun monthIntent(delta:Int):PendingIntent{val x=Intent(c,CalendarWidgetProvider::class.java).setAction(ACTION_MONTH).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id).putExtra(EXTRA_DELTA,delta);return PendingIntent.getBroadcast(c,id*10+delta+2,x,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)}
    rv.setOnClickPendingIntent(R.id.previousMonth,monthIntent(-1));rv.setOnClickPendingIntent(R.id.nextMonth,monthIntent(1))
    val settingsIntent=Intent(c,WidgetConfigActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id)

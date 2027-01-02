@@ -2,9 +2,10 @@
  <ImageView android:id="@+id/backgroundImage" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" android:visibility="gone"/>
  <LinearLayout android:id="@+id/calendarContent" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="9dp">
   <LinearLayout android:layout_width="match_parent" android:layout_height="32dp" android:gravity="center_vertical">
-   <TextView android:id="@+id/previousMonth" android:layout_width="36dp" android:layout_height="match_parent" android:gravity="center" android:text="‹" android:textSize="28sp" android:textColor="#202124"/>
+   <TextView android:id="@+id/previousMonth" android:layout_width="32dp" android:layout_height="match_parent" android:gravity="center" android:text="‹" android:textSize="26sp" android:textColor="#202124"/>
    <TextView android:id="@+id/monthTitle" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:text="Месяц 2026" android:textStyle="bold" android:textSize="17sp" android:textColor="#202124"/>
-   <TextView android:id="@+id/nextMonth" android:layout_width="36dp" android:layout_height="match_parent" android:gravity="center" android:text="›" android:textSize="28sp" android:textColor="#202124"/>
+   <TextView android:id="@+id/nextMonth" android:layout_width="32dp" android:layout_height="match_parent" android:gravity="center" android:text="›" android:textSize="26sp" android:textColor="#202124"/>
+   <TextView android:id="@+id/widgetSettings" android:layout_width="32dp" android:layout_height="match_parent" android:gravity="center" android:text="⋮" android:textSize="24sp" android:textColor="#202124" android:contentDescription="Настройки календаря"/>
   </LinearLayout>
   <LinearLayout android:id="@+id/weekHeader" android:layout_width="match_parent" android:layout_height="24dp" android:orientation="horizontal"/>
   <LinearLayout android:id="@+id/daysContainer" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical"/>

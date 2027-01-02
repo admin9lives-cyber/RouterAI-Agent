@@ -4,6 +4,9 @@ import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.view.View
+import android.view.WindowInsets
+import android.os.Build
 import android.widget.*
 class WidgetConfigActivity:Activity(){
  private var imageUri=""
@@ -29,7 +32,7 @@ class WidgetConfigActivity:Activity(){
  root.addView(Button(this).apply{this.text="Выбрать картинку на фон";setOnClickListener{val pick=Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(pick,1001)}})
  root.addView(Button(this).apply{this.text="Убрать картинку";setOnClickListener{imageUri="";imageStatus.text="Фоновая картинка не выбрана"}})
  root.addView(Button(this).apply{this.text="Сохранить";setOnClickListener{val settings=WidgetSettings(alpha.progress,size.progress+8,colors2[weekend.selectedItemPosition],colors2[today.selectedItemPosition],tc[textSpinner.selectedItemPosition],adjacent.isChecked,dots.isChecked,colors[bg.selectedItemPosition],imageUri,imageAlpha.progress,old.monthOffset);WidgetPrefs.put(this@WidgetConfigActivity,widgetId,settings);CalendarWidgetProvider.render(this@WidgetConfigActivity,AppWidgetManager.getInstance(this@WidgetConfigActivity),widgetId);MidnightScheduler.schedule(this@WidgetConfigActivity);setResult(RESULT_OK,Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,widgetId));finish()}})
- setContentView(ScrollView(this).apply{addView(root)})
+ val scroll=ScrollView(this).apply{addView(root);setOnApplyWindowInsetsListener{v,insets->val top=if(Build.VERSION.SDK_INT>=30)insets.getInsets(WindowInsets.Type.statusBars()).top else insets.systemWindowInsetTop;val bottom=if(Build.VERSION.SDK_INT>=30)insets.getInsets(WindowInsets.Type.navigationBars()).bottom else insets.systemWindowInsetBottom;v.setPadding(v.paddingLeft,top,v.paddingRight,bottom);insets}};setContentView(scroll)
  }
  @Deprecated("Deprecated in Android API")
  override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){super.onActivityResult(requestCode,resultCode,data);if(requestCode==1001&&resultCode==RESULT_OK){val uri=data?.data?:return;try{contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)}catch(_:Exception){};imageUri=uri.toString();imageStatus.text="Фоновая картинка выбрана"}}

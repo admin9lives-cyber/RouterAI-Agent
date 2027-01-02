@@ -1,4 +1,4 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/dayCell" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center" android:padding="1dp">
- <TextView android:id="@+id/dayText" android:layout_width="30dp" android:layout_height="30dp" android:gravity="center" android:text="1" android:textSize="13sp" android:textColor="#202124"/>
- <TextView android:id="@+id/dayDot" android:layout_width="match_parent" android:layout_height="6dp" android:gravity="center" android:text="•" android:textSize="8sp" android:textColor="#35C759"/>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/dayCell" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center" android:padding="0dp">
+ <TextView android:id="@+id/dayText" android:layout_width="24dp" android:layout_height="24dp" android:gravity="center" android:text="1" android:textSize="13sp" android:textColor="#202124"/>
+ <TextView android:id="@+id/dayDot" android:layout_width="match_parent" android:layout_height="4dp" android:gravity="center" android:text="•" android:textSize="8sp" android:textColor="#35C759"/>
 </LinearLayout>

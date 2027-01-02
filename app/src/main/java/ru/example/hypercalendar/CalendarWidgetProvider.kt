@@ -28,6 +28,9 @@ class CalendarWidgetProvider:AppWidgetProvider(){
    if(s.imageUri.isNotEmpty()){try{rv.setImageViewUri(R.id.backgroundImage,Uri.parse(s.imageUri));rv.setViewVisibility(R.id.backgroundImage,View.VISIBLE);rv.setInt(R.id.backgroundImage,"setImageAlpha",s.imageAlpha.coerceIn(0,100)*255/100)}catch(_:Exception){rv.setViewVisibility(R.id.backgroundImage,View.GONE)}}else rv.setViewVisibility(R.id.backgroundImage,View.GONE)
    fun monthIntent(delta:Int):PendingIntent{val x=Intent(c,CalendarWidgetProvider::class.java).setAction(ACTION_MONTH).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id).putExtra(EXTRA_DELTA,delta);return PendingIntent.getBroadcast(c,id*10+delta+2,x,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)}
    rv.setOnClickPendingIntent(R.id.previousMonth,monthIntent(-1));rv.setOnClickPendingIntent(R.id.nextMonth,monthIntent(1))
+   val settingsIntent=Intent(c,WidgetConfigActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id)
+   val settingsPending=PendingIntent.getActivity(c,id+50000,settingsIntent,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+   rv.setOnClickPendingIntent(R.id.widgetSettings,settingsPending)
    rv.removeAllViews(R.id.weekHeader);rv.removeAllViews(R.id.daysContainer)
    listOf("ПН","ВТ","СР","ЧТ","ПТ","СБ","ВС").forEachIndexed{i,label->val v=RemoteViews(c.packageName,R.layout.day_cell);v.setTextViewText(R.id.dayText,label);v.setTextViewTextSize(R.id.dayText,2,(s.size-1).coerceAtLeast(9).toFloat());v.setTextColor(R.id.dayText,if(i>4)s.weekend else s.text);v.setViewVisibility(R.id.dayDot,View.GONE);rv.addView(R.id.weekHeader,v)}
    val start=ym.atDay(1).minusDays((ym.atDay(1).dayOfWeek.value-1).toLong())

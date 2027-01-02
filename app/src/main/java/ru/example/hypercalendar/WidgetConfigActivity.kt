@@ -7,6 +7,9 @@ import android.os.Bundle
 import android.view.View
 import android.view.WindowInsets
 import android.os.Build
+import android.graphics.Bitmap
+import java.io.File
+import java.io.FileOutputStream
 import android.widget.*
 class WidgetConfigActivity:Activity(){
  private var imageUri=""
@@ -26,7 +29,7 @@ class WidgetConfigActivity:Activity(){
  val bg=spinner("Цвет фона",names,colors.indexOf(old.background))
  val colors2=listOf(0xFFFF7777.toInt(),0xFFE53935.toInt(),0xFFFF9800.toInt(),0xFF9C27B0.toInt(),0xFF2196F3.toInt(),0xFF35C759.toInt());val names2=listOf("Светло-красный","Красный","Оранжевый","Фиолетовый","Синий","Зелёный")
  val weekend=spinner("Цвет выходных",names2,colors2.indexOf(old.weekend));val today=spinner("Цвет текущего дня",names2,colors2.indexOf(old.today))
- val tc=listOf(0xFF202124.toInt(),0xFFFFFFFF.toInt(),0xFF777777.toInt(),0xFF1565C0.toInt());val textSpinner=spinner("Цвет текста",listOf("Тёмный","Белый","Серый","Синий"),tc.indexOf(old.text))
+ val tc=listOf(0xFF202124.toInt(),0xFFFFFFFF.toInt(),0xFF777777.toInt(),0xFF1565C0.toInt(),0xFFE53935.toInt(),0xFFFF9800.toInt(),0xFF2E7D32.toInt(),0xFF7B1FA2.toInt(),0xFF00838F.toInt(),0xFFFFC107.toInt(),0xFF795548.toInt(),0xFF000000.toInt());val textNames=listOf("Тёмный","Белый","Серый","Синий","Красный","Оранжевый","Зелёный","Фиолетовый","Бирюзовый","Жёлтый","Коричневый","Чёрный");val textSpinner=spinner("Цвет текста",textNames,tc.indexOf(old.text))
  val adjacent=CheckBox(this).apply{this.text="Показывать соседние месяцы";isChecked=old.adjacent};val dots=CheckBox(this).apply{this.text="Показывать точки событий";isChecked=old.dots};root.addView(adjacent);root.addView(dots)
  imageStatus=TextView(this).apply{text=if(imageUri.isEmpty())"Фоновая картинка не выбрана" else "Фоновая картинка выбрана";textSize=14f};root.addView(imageStatus)
  root.addView(Button(this).apply{this.text="Выбрать картинку на фон";setOnClickListener{val pick=Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(pick,1001)}})
@@ -35,5 +38,5 @@ class WidgetConfigActivity:Activity(){
  val scroll=ScrollView(this).apply{addView(root);setOnApplyWindowInsetsListener{v,insets->val top=if(Build.VERSION.SDK_INT>=30)insets.getInsets(WindowInsets.Type.statusBars()).top else insets.systemWindowInsetTop;val bottom=if(Build.VERSION.SDK_INT>=30)insets.getInsets(WindowInsets.Type.navigationBars()).bottom else insets.systemWindowInsetBottom;v.setPadding(v.paddingLeft,top,v.paddingRight,bottom);insets}};setContentView(scroll)
  }
  @Deprecated("Deprecated in Android API")
- override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){super.onActivityResult(requestCode,resultCode,data);if(requestCode==1001&&resultCode==RESULT_OK){val uri=data?.data?:return;try{contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)}catch(_:Exception){};imageUri=uri.toString();imageStatus.text="Фоновая картинка выбрана"}}
+ override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){super.onActivityResult(requestCode,resultCode,data);if(requestCode==1001&&resultCode==RESULT_OK){val uri=data?.data?:return;try{val file=File(filesDir,"widget_background_${widgetId}.jpg");contentResolver.openInputStream(uri)?.use{input->FileOutputStream(file).use{output->input.copyTo(output)}}?:throw java.io.IOException("Не удалось открыть изображение");imageUri=file.absolutePath;imageStatus.text="Фоновая картинка загружена"}catch(e:Exception){imageStatus.text="Ошибка загрузки картинки: ${e.message}"}}}
 }
